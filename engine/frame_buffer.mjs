@@ -1,6 +1,7 @@
 import { ESC, Console, Colors } from "./frame_utils.mjs"
 import { contract } from "./utils.mjs"
 import * as matrix from "./matrix.mjs"
+import event from "events"
 
 
 export const VALID_COMMANDS = new Set(
@@ -30,6 +31,8 @@ export class CharData {
 export class FrameBuffer {
 
     #frame_buffer = [];
+    /**@type {event.EventEmitter}*/
+    event = new event.EventEmitter();
 
     constructor() {}
 
@@ -113,5 +116,14 @@ export class FrameBuffer {
         return true;
     }
 
+    re_draw() {
+        this.flush_buffer();
+
+        this.call_console(Console.CLEAR_SCREEN);
+
+        this.event.emit("redraw", this);
+
+        this.print_buffer()
+    }
 
 }

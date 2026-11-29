@@ -21,6 +21,8 @@ export const Colors = {
     cyan: `${ESC}[36m`,
     white: `${ESC}[37m`,
 
+    pink: `${ESC}[38;5;128m`,
+
     //modifiers
     bold: `${ESC}[1m`,
     italic: `${ESC}[3m`,
@@ -42,18 +44,20 @@ export const Colors = {
 
 export const BaseStyleUI = {
 
+    base_borders_color: Colors.pink,
+
     //UI
-    vertical: "║",
-    horizontal: "═",
-    up_left_corner: "╔",
-    up_right_corner: "╗",
-    bottom_left_corner: "╚",
-    bottom_right_corner: "╝",
-    vertical_and_right: "╠",
-    vertical_and_left: "╣",
-    horizontal_and_down: "╦",
-    horizontal_and_up: "╩",
-    horizontal_and_vertical: "╬",
+    vertical: "│",
+    horizontal: "─",
+    up_left_corner: "╭",
+    up_right_corner: "╮",
+    bottom_left_corner: "╰",
+    bottom_right_corner: "╯",
+    vertical_and_right: "├",
+    vertical_and_left: "┤",
+    horizontal_and_down: "┬",
+    horizontal_and_up: "┴",
+    horizontal_and_vertical: "┼",
 
 
     //LOADING

@@ -40,7 +40,7 @@ export default class EditorEngine {
     /** @type { Drawler } */
     drawler;
     /** @type { fb.FrameBuffer } */
-    l_fb;
+    l_fb;//local_framebuffer
     /** @type { CursorPos } */
     cursor_pos;
 
@@ -55,16 +55,15 @@ export default class EditorEngine {
             handleKey(data, this);
             this.input.emit('press', data);
         });
+
+        process.stdout.on("resize", () => {
+            this.render();
+        })
     }
 
 
     render() {
-        this.l_fb.flush_buffer();
-
-        this.l_fb.call_console(Console.CLEAR_SCREEN);
-
-        this.drawler.draw_interface(BaseStyleUI);
-        this.l_fb.print_buffer()
+        this.l_fb.re_draw();
 
         this.l_fb.call_console(
             Console.SET_CURSOR_POS(this.cursor_pos.x, this.cursor_pos.y)
