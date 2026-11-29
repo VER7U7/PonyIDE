@@ -1,0 +1,14 @@
+services:
+    app:
+        image: node:22-alpine
+        volumes:
+            - .:/app
+            - /app/node_modules
+        working_dir: /app
+        ports:
+            - "3000:3000"
+        stdin_open: true
+        tty: true
+
+
+# docker compose run --rm --service-ports app sh
