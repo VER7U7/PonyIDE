@@ -22,6 +22,6 @@ Also the ide provide different styling UI which can be customized from the json 
 The project was created by four KPI students:
 
 **[VER7U7](https://github.com/VER7U7)**
-**[Krapka](https://github.com/)**
+**[sviatoslavpolis](https://github.com/sviatoslavpolis)**
 **[ARTH1BALD](https://github.com/ARTH1BALD)**
 **[true_form](https://github.com/)**
