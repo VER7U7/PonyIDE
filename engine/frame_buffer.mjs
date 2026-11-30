@@ -95,13 +95,11 @@ export class FrameBuffer {
     }
 
     print_buffer() {
-        for (const row of this.get_frame_buffer()) {
-            let line = row.reduce((accumulator, /**@type {CharData}*/current) => {
-                accumulator.push(current.serialize());
-                return accumulator;
-            }, []);
-            process.stdout.write(line.join('') + '\n');
-        }
+        const frame = this.get_frame_buffer()
+                .map(row => row.map(cell => cell.serialize()).join(''))
+                .join('\n');
+
+        process.stdout.write(frame);
     }
 
     get_frame_buffer() {
@@ -119,11 +117,12 @@ export class FrameBuffer {
     re_draw() {
         this.flush_buffer();
 
-        this.call_console(Console.CLEAR_SCREEN);
+        this.call_console(Console.HIDE_CURSOR, Console.SET_CURSOR_POS(1,1));
 
         this.event.emit("redraw", this);
 
-        this.print_buffer()
+        this.print_buffer();
+
     }
 
 }

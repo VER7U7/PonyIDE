@@ -2,8 +2,36 @@ import process from "process"
 import event from "events"
 import Drawler from "./drawler.mjs" //interface draw
 import * as fb from "./frame_buffer.mjs"
-import { ESC, Console, Colors, BaseStyleUI } from "./frame_utils.mjs"
+import { ESC, Console, Colors } from "./frame_utils.mjs"
 
+
+export class WindowPos {
+    x; y;
+    /** @type {fb.FrameBuffer} */
+    l_fb;
+
+    constructor(x, y, l_fb) { this.x = x; this.y = y; this.l_fb = l_fb; }
+    setX(x) {
+        if (x >= 0)
+            this.x = x;
+    }
+    setY(y) {
+        if (y >= 0)
+            this.y = y;
+    }
+    windowUp() {
+        return this.setY(this.y-1);
+    }
+    windowDown() {
+        return this.setY(this.y+1);
+    }
+    windowLeft() {
+        return this.setX(this.x-1);
+    }
+    windowRight() {
+        return this.setX(this.x+1);
+    }
+}
 
 export class CursorPos {
     x; y;
@@ -12,24 +40,43 @@ export class CursorPos {
 
     constructor(x, y, l_fb) { this.x = x; this.y = y; this.l_fb = l_fb; }
     setX(x) {
-        if (x >= 2 && x <= this.l_fb.get_console_size().rows - 1)
-            this.x = x;
+        const max_x = this.l_fb.get_console_size().columns - 1;
+
+        if (x < 2) {
+            return true;
+        }
+        if (x > max_x) {
+            return true;
+        }
+
+        this.x = x;
+        return false;
     }
+
     setY(y) {
-        if (y >= 2 && y <= this.l_fb.get_console_size().columns - 1)
-            this.y = y;
+        const max_y = this.l_fb.get_console_size().rows - 1;
+
+        if (y < 2) {
+            return true;
+        }
+        if (y > max_y) {
+            return true;
+        }
+
+        this.y = y;
+        return false;
     }
     cursorUp() {
-        this.setX(this.x-1);
+        return this.setY(this.y-1);
     }
     cursorDown() {
-        this.setX(this.x+1);
+        return this.setY(this.y+1);
     }
     cursorLeft() {
-        this.setY(this.y-1);
+        return this.setX(this.x-1);
     }
     cursorRight() {
-        this.setY(this.y+1);
+        return this.setX(this.x+1);
     }
 }
 
@@ -43,11 +90,14 @@ export default class EditorEngine {
     l_fb;//local_framebuffer
     /** @type { CursorPos } */
     cursor_pos;
+    /** @type { WindowPos } */
+    window_pos;
 
 
     constructor() {
         this.l_fb = new fb.FrameBuffer();
         this.cursor_pos = new CursorPos(2, 2, this.l_fb);
+        this.window_pos = new WindowPos(0, 0, this.l_fb);
         this.drawler = new Drawler(this, this.l_fb);
 
         process.stdin.setRawMode(true);
@@ -56,9 +106,19 @@ export default class EditorEngine {
             this.input.emit('press', data);
         });
 
+        let resize_timer = null;
         process.stdout.on("resize", () => {
-            this.render();
-        })
+            clearTimeout(resize_timer);
+            resize_timer = setTimeout(() => {
+                this.l_fb.call_console(Console.CLEAR_SCREEN);
+                const sizes = this.l_fb.get_console_size();
+                this.cursor_pos.x = Math.min(this.cursor_pos.x, sizes.columns - 1);
+                this.cursor_pos.y = Math.min(this.cursor_pos.y, sizes.rows - 1);
+                this.render();
+            }, 40);
+        });
+
+        this.l_fb.call_console(Console.RESET_SCREEN);
     }
 
 
@@ -66,6 +126,7 @@ export default class EditorEngine {
         this.l_fb.re_draw();
 
         this.l_fb.call_console(
+            Console.SHOW_CURSOR,
             Console.SET_CURSOR_POS(this.cursor_pos.x, this.cursor_pos.y)
         );
     }
@@ -82,27 +143,43 @@ export function handleKey(data, engine) {
         );
     }
 
+    const update_window_pos = () => {
+        engine.render();
+    }
+
     switch (key) {
         case "\x1B[A":
-            engine.cursor_pos.cursorUp();
+            if (engine.cursor_pos.cursorUp()) {
+                engine.window_pos.windowUp();
+                update_window_pos();
+            }
             update_cur_pos();
             //console.log("Arrow Up");
             break;
 
         case "\x1B[B":
-            engine.cursor_pos.cursorDown();
+            if (engine.cursor_pos.cursorDown()) {
+                engine.window_pos.windowDown();
+                update_window_pos();
+            }
             update_cur_pos();
             //console.log("Arrow Down");
             break;
 
         case "\x1B[C":
-            engine.cursor_pos.cursorRight();
+            if (engine.cursor_pos.cursorRight()) {
+                engine.window_pos.windowRight();
+                update_window_pos();
+            }
             update_cur_pos();
             //console.log("Arrow Right");
             break;
 
         case "\x1B[D":
-            engine.cursor_pos.cursorLeft();
+            if (engine.cursor_pos.cursorLeft()) {
+                engine.window_pos.windowLeft();
+                update_window_pos();
+            }
             update_cur_pos();
             //console.log("Arrow Left");
             break;
