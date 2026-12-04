@@ -54,26 +54,6 @@ export class DrawEditor {
     }
 }
 
-
-export class DrawText {
-    text = "";
-    row = 1;
-    column = 1;
-    color = Colors.white;
-    bg_color = Colors.base_background;
-    bold = false;
-
-    constructor(text, row, column, color = Colors.white, bg_color = Colors.base_background, bold = false) {
-        this.text = text;
-        this.row = row;
-        this.column = column;
-        this.color = color;
-        this.bg_color = bg_color;
-        this.bold = bold;
-    }
-}
-
-
 export default class Drawler {
     /** @type {fb.EditorEngine} */
     #engine;
@@ -104,6 +84,9 @@ export default class Drawler {
         this.#l_fb.flush_buffer();
         let sizes = this.#l_fb.get_console_size();
 
+        //DRAW EDITOR
+        this.#draw_editor(this.#render_queue.get("editor"));
+
         this.#l_fb.set_char_buffer_array(0, 0, 0, sizes.rows - 1,                                 styleUI.vertical, BaseStyleUI.base_borders_color, Colors.base_background);
         this.#l_fb.set_char_buffer_array(sizes.columns - 1, 0, sizes.columns - 1, sizes.rows - 1, styleUI.vertical, BaseStyleUI.base_borders_color, Colors.base_background);
 
@@ -124,9 +107,6 @@ export default class Drawler {
             switch (task?.constructor) {
                 case DrawText:
                     this.#draw_text(task);
-                    break;
-                case DrawEditor:
-                    this.#draw_editor(task);
                     break;
             }
         }

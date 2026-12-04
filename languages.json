@@ -1,0 +1,74 @@
+{
+  "aliases": {
+    "c++": "cpp",
+    "cs": "csharp",
+    "c#": "csharp",
+    "js": "javascript",
+    "mjs": "javascript",
+    "py": "python",
+    "plain": "text",
+    "txt": "text"
+  },
+  "languages": {
+    "text": {},
+    "python": {
+      "keywords": "and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case",
+      "types": "bool bytearray bytes complex dict float frozenset int list memoryview object range set str tuple type",
+      "constants": "False None True",
+      "builtins": "abs all any ascii bin breakpoint callable chr classmethod compile delattr dir divmod enumerate eval exec filter format getattr globals hasattr hash help hex id input isinstance issubclass iter len locals map max min next oct open ord pow print property repr reversed round setattr slice sorted staticmethod sum super vars zip",
+      "lineComments": ["#"],
+      "blockComments": [],
+      "stringQuotes": ["\"", "'"],
+      "stringPrefixes": ["br", "rb", "fr", "rf", "r", "u", "b", "f"],
+      "tripleQuotedStrings": true,
+      "decoratorPrefix": "@"
+    },
+    "javascript": {
+      "keywords": "as async await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield",
+      "types": "Array BigInt Boolean Date Error Function Map Math Number Object Promise Proxy Reflect RegExp Set String Symbol WeakMap WeakSet",
+      "constants": "false null true undefined NaN Infinity",
+      "builtins": "console alert atob btoa clearInterval clearTimeout decodeURI decodeURIComponent encodeURI encodeURIComponent eval fetch isFinite isNaN parseFloat parseInt setInterval setTimeout",
+      "lineComments": ["//"],
+      "blockComments": [["/*", "*/"]],
+      "stringQuotes": ["\"", "'", "`"],
+      "multilineStringQuotes": ["`"]
+    },
+    "c": {
+      "keywords": "_Alignas _Alignof _Atomic _Bool _Complex _Generic _Imaginary _Noreturn _Static_assert _Thread_local auto break case const continue default do else enum extern for goto if inline register restrict return sizeof static struct switch typedef typeof union volatile while",
+      "types": "bool char double float int long short signed unsigned void wchar_t size_t",
+      "constants": "false true NULL",
+      "builtins": "abort calloc free malloc printf realloc scanf snprintf sprintf stderr stdin stdout",
+      "lineComments": ["//"],
+      "blockComments": [["/*", "*/"]],
+      "supportsPreprocessor": true
+    },
+    "cpp": {
+      "keywords": "alignas alignof asm auto break case catch class const constexpr const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern false for friend goto if inline mutable namespace new noexcept nullptr operator private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while",
+      "types": "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t string vector",
+      "constants": "NULL nullptr",
+      "builtins": "cin cerr clog cout endl",
+      "lineComments": ["//"],
+      "blockComments": [["/*", "*/"]],
+      "supportsPreprocessor": true
+    },
+    "java": {
+      "keywords": "abstract assert break case catch class const continue default do else enum extends final finally for if implements import instanceof interface native new package private protected public record return static strictfp super switch synchronized this throw throws transient try volatile while",
+      "types": "boolean byte char double float int long short void String Object Integer Long Double Boolean Character Byte Short Float",
+      "constants": "false null true",
+      "builtins": "System",
+      "lineComments": ["//"],
+      "blockComments": [["/*", "*/"]]
+    },
+    "csharp": {
+      "keywords": "abstract as async await break case catch checked class const continue decimal default delegate do else enum event explicit extern finally fixed for foreach goto if implicit in interface internal is lock namespace new object operator out override params private protected public readonly record ref return sbyte sealed sizeof stackalloc static string switch this throw try typeof unchecked unsafe using virtual void volatile while yield",
+      "types": "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort var",
+      "constants": "false null true",
+      "builtins": "Console",
+      "lineComments": ["//"],
+      "blockComments": [["/*", "*/"]],
+      "stringPrefixes": ["@$", "$@", "@", "$"],
+      "supportsPreprocessor": true,
+      "escapedIdentifierPrefix": "@"
+    }
+  }
+}

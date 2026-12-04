@@ -11,6 +11,27 @@ Also the ide provide different styling UI which can be customized from the json 
 
 ---
 
+## Usage
+
+Open a file in the editor by passing its path after `npm start`:
+
+```powershell
+npm start -- .\path\to\file.js
+```
+
+or 
+
+```powershell
+node main.js .\path\to\file.c
+```
+
+The file manager reads the file into a buffer, splits it into lines, detects its
+extension and type, and can save an array of lines back to the opened file.
+Syntax highlighting is available for Python, JavaScript, C, C++, Java, and C# files.
+Language-specific lexer rules are stored in `languages.json` at the project root.
+
+---
+
 ## Roadmap
 
 - [⚠️] Will be added soon

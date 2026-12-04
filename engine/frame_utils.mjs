@@ -26,8 +26,6 @@ export const Colors = {
 
     pink: `${ESC}[38;5;128m`,
 
-    pink: `${ESC}[38;5;128m`,
-
     //modifiers
     bold: `${ESC}[1m`,
     italic: `${ESC}[3m`,
