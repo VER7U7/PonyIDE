@@ -13,7 +13,7 @@ export function contract(fn, ...types) {
 
         for (let i = 0; i < args.length; i++) {
             if (args[i] === undefined || args[i] === null || args[i].constructor !== types[i]) {
-                throw new TypeError(`Argument at index ${i} does not match expected type ${types[i].name}.`);
+                throw new TypeError(`Argument at index ${i+1} does not match expected type ${types[i].name}.`);
             }
         }
 

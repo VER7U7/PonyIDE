@@ -1,5 +1,10 @@
 export const ESC = '\x1B';
 
+
+export const MinimumSizes = {
+    x: 50, y: 20
+}
+
 export const Console = {
     ESC,
     RESET_SCREEN: `${ESC}c`,

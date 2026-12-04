@@ -3,6 +3,11 @@ import event from "events"
 import Drawler from "./drawler.mjs" //interface draw
 import * as fb from "./frame_buffer.mjs"
 import { ESC, Console, Colors } from "./frame_utils.mjs"
+import { DrawText, DrawEditor } from "./drawler.mjs"
+import * as theme from "./theme.mjs"
+import { Lexer } from "./lexer.mjs";
+import path from "node:path";
+import { FileManager } from "./file_manager.mjs";
 
 
 export class WindowPos {
@@ -93,8 +98,10 @@ export default class EditorEngine {
     /** @type { WindowPos } */
     window_pos;
 
+    state = 'EDITOR';
 
-    constructor() {
+
+    constructor(file_path = undefined) {
         this.l_fb = new fb.FrameBuffer();
         this.cursor_pos = new CursorPos(2, 2, this.l_fb);
         this.window_pos = new WindowPos(0, 0, this.l_fb);
@@ -119,6 +126,27 @@ export default class EditorEngine {
         });
 
         this.l_fb.call_console(Console.RESET_SCREEN);
+
+        if (file_path !== undefined) {
+            this.load_file(file_path);
+        }
+    }
+
+    async load_file(file_path) {
+        const fileManager = new FileManager();
+        await fileManager.open(file_path);
+
+        const { type } = fileManager.get_ext();
+        const supportedLanguages = ["python", "javascript", "c", "cpp", "java", "csharp"];
+        const lexer = new Lexer(supportedLanguages.includes(type) ? type : "text", theme.BaseLanguageTheme);
+
+        this.drawler.get_render_instance('header').text = path.basename(file_path);
+
+        /** @type {DrawEditor} */
+        const editor = this.drawler.get_render_instance("editor");
+        editor.set_tokens_rows(fileManager.parse().map((line) => lexer.tokenize(line)));
+        editor.set_color_theme(lexer.theme);
+        this.render();
     }
 
 
@@ -130,7 +158,6 @@ export default class EditorEngine {
             Console.SET_CURSOR_POS(this.cursor_pos.x, this.cursor_pos.y)
         );
     }
-
 }
 
 
