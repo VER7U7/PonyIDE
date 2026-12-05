@@ -110,6 +110,7 @@ export class EditorEngine {
 
     state = States.editor;
 
+    ac = new AbortController();
 
     constructor(file_path = undefined) {
         this.l_fb = new fb.FrameBuffer();
@@ -172,17 +173,23 @@ export class EditorEngine {
     }
 
     #init_editor() {
+        this.ac.abort();
+        this.ac = new AbortController();
+
         this.input.on('press', (data) => {
             if (this.state === States.editor)
                 this.editorInput.handle(data);
         });
 
         this.state = States.editor;
-        this.l_fb.call_console(Console.SHOW_CURSOR);
         this.render();
+        this.l_fb.call_console(Console.SHOW_CURSOR);
     }
 
     #init_menu() {
+        this.ac.abort();
+        this.ac = new AbortController();
+
         this.input.on('press', (data) => {
             if (this.state === States.main)
                 this.mainInput.handle(data);
@@ -227,6 +234,7 @@ export class EditorEngine {
             l_render();
         }, 200);
 
+        this.ac.signal.addEventListener('abort', () => clearInterval(timerId), { once: true });
 
         this.state = States.main;
         l_render();
