@@ -1,5 +1,6 @@
 import * as settings from "./settings.mjs"
 import { Colors } from "./frame_utils.mjs"
+import { frames as ponyFrames } from "./tools/unicorn_pixel.mjs";
 
 export const BaseStyleUI = {
 
@@ -24,6 +25,10 @@ export const BaseStyleUI = {
     loading_frame_2: "-",
     loading_frame_3: "\\",
     loading_frame_3: "|",
+
+    maskot_frames: ponyFrames,
+    maskot_fps: 8,
+    maskot_scale: 2,
 }
 
 export const BaseLanguageTheme = {

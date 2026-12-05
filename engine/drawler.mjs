@@ -1,4 +1,4 @@
-import EditorEngine from "./engine.mjs"
+import { EditorEngine, States } from "./engine.mjs"
 import * as fb from "./frame_buffer.mjs"
 import { ESC, Console, Colors, MinimumSizes } from "./frame_utils.mjs"
 import * as settings from "./settings.mjs"
@@ -54,7 +54,41 @@ export class DrawEditor {
     }
 }
 
-export default class Drawler {
+export class DrawMainMenu {
+
+    open_path = "";
+    error_message = "";
+    frames = [];
+    fps = 8;
+    scale = 2;
+    anim_pos = 0;
+    #last_tick = 0;
+
+    constructor(styleUI, path = "", error_message = "") {
+        this.open_path = path;
+        this.error_message = error_message;
+        this.frames = styleUI.maskot_frames ?? [];
+        this.fps = styleUI.maskot_fps ?? 8;
+        this.scale = styleUI.maskot_scale ?? 2;
+    }
+
+    update_animation(now = Date.now()) {
+        if (this.frames.length <= 1) return;
+        const frame_duration = 1000 / this.fps;
+
+        if (now - this.#last_tick >= frame_duration) {
+            this.anim_pos = (this.anim_pos + 1) % this.frames.length;
+            this.#last_tick = now;
+        }
+    }
+
+    get current_frame() {
+        return this.frames[this.anim_pos] ?? null;
+    }
+
+}
+
+export class Drawler {
     /** @type {fb.EditorEngine} */
     #engine;
     /** @type {fb.FrameBuffer} */
@@ -63,10 +97,11 @@ export default class Drawler {
     /** @type {Map} */
     #render_queue = new Map();
     #support_render_types = [DrawText, DrawEditor];
-    #banned_render_types = [DrawEditor];
+    #banned_render_types = [DrawEditor, DrawMainMenu];
 
     #views = {
         'EDITOR': () => this.#draw_editor(this.#render_queue.get("editor")),
+        'MAIN': () => this.#draw_main_menu(this.#render_queue.get("main_menu")),
     };
 
     constructor(engine, framebuffer) {
@@ -75,6 +110,7 @@ export default class Drawler {
 
 
         this.#render_queue.set("editor", new DrawEditor([], {}));
+        this.#render_queue.set("main_menu", new DrawMainMenu(BaseStyleUI));
 
 
         this.#l_fb.event.on('redraw', (d) => {
@@ -220,6 +256,131 @@ export default class Drawler {
                 Colors.red,
                 Colors.base_background
             );
+        }
+    }
+
+    #draw_centered_text(y, text, fg, bg, min_x, max_x) {
+        if (y < 1 || y > max_x_y_check) return;
+        const start_x = Math.max(min_x, Math.floor((max_x - min_x + 1 - text.length) / 2) + min_x);
+
+        for (let i = 0; i < text.length; i++) {
+            const screen_x = start_x + i;
+            if (screen_x > max_x) break;
+            this.#l_fb.set_char_buffer(screen_x, y, text[i], fg, bg);
+        }
+    }
+
+    #draw_main_menu(/** @type { DrawMainMenu } */ menu) {
+        const sizes = this.#l_fb.get_console_size();
+
+        const min_x = 1;
+        const max_x = sizes.columns - 2;
+        const min_y = 1;
+        const max_y = sizes.rows - 2;
+        const inner_width = max_x - min_x + 1;
+
+        if (inner_width <= 0 || max_y < min_y) return;
+
+        const title = "Write path to file:";
+        const title_y = Math.max(min_y, Math.floor(max_y / 4));
+
+        if (title_y <= max_y) {
+            const title_x = Math.max(min_x, Math.floor((sizes.columns - title.length) / 2));
+            for (let i = 0; i < title.length; i++) {
+                if (title_x + i > max_x) break;
+                this.#l_fb.set_char_buffer(
+                    title_x + i, title_y,
+                    title[i], Colors.white, Colors.base_background
+                );
+            }
+        }
+
+        const input_y = title_y + 2;
+        if (input_y <= max_y) {
+            const box_width = Math.min(50, Math.max(10, inner_width - 4));
+            const box_start_x = Math.max(min_x, Math.floor((sizes.columns - box_width) / 2));
+            const input_bg = Colors.bgRgb(25, 25, 25);
+
+            this.#l_fb.set_char_buffer_array(
+                box_start_x, input_y,
+                box_start_x + box_width - 1, input_y,
+                ' ', Colors.white, input_bg
+            );
+
+            const text_area_width = box_width - 2;
+            const text_start_x = box_start_x + 1;
+            const max_visible_chars = Math.max(1, text_area_width - 1);
+
+            const visible_text = menu.open_path.length > max_visible_chars
+                ? menu.open_path.slice(-max_visible_chars)
+                : menu.open_path;
+
+            for (let i = 0; i < visible_text.length; i++) {
+                this.#l_fb.set_char_buffer(
+                    text_start_x + i, input_y,
+                    visible_text[i], Colors.white, input_bg
+                );
+            }
+
+            const cursor_x = text_start_x + visible_text.length;
+            if (cursor_x < box_start_x + box_width - 1) {
+                this.#l_fb.set_char_buffer(
+                    cursor_x, input_y,
+                    ' ', Colors.black, Colors.white
+                );
+            }
+        }
+
+        const has_error = Boolean(menu.error_message && menu.error_message.length > 0);
+        const error_y = input_y + 1;
+
+        if (has_error && error_y <= max_y) {
+            const error_x = Math.max(min_x, Math.floor((sizes.columns - menu.error_message.length) / 2));
+            for (let i = 0; i < menu.error_message.length; i++) {
+                const screen_x = error_x + i;
+                if (screen_x > max_x) break;
+
+                this.#l_fb.set_char_buffer(
+                    screen_x, error_y,
+                    menu.error_message[i], Colors.red, Colors.base_background
+                );
+            }
+        }
+
+        menu.update_animation();
+        const frame = menu.current_frame;
+
+        if (frame && frame.length > 0) {
+            const scale = menu.scale;
+            const sprite_height = frame.length;
+            const sprite_width = frame[0].length * scale;
+
+            const min_anim_y = has_error ? error_y + 2 : input_y + 2;
+            const anim_start_y = Math.max(min_anim_y, max_y - sprite_height - 1);
+            const anim_start_x = Math.max(min_x, Math.floor((sizes.columns - sprite_width) / 2));
+
+            for (let row = 0; row < sprite_height; row++) {
+                const screen_y = anim_start_y + row;
+                if (screen_y > max_y) break;
+
+                const pixel_row = frame[row];
+                for (let col = 0; col < pixel_row.length; col++) {
+                    const pixel = pixel_row[col];
+
+                    for (let s = 0; s < scale; s++) {
+                        const screen_x = anim_start_x + col * scale + s;
+                        if (screen_x > max_x) break;
+
+                        this.#l_fb.set_char_buffer(
+                            screen_x,
+                            screen_y,
+                            pixel.char,
+                            pixel.color,
+                            pixel.bg
+                        );
+                    }
+                }
+            }
         }
     }
 

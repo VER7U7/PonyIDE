@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import fs from 'node:fs';
 
 const extensionTypes = {
     js: "javascript",
@@ -57,6 +58,10 @@ export class FileManager {
             extension,
             type: extensionTypes[extension] ?? "unknown"
         };
+    }
+
+    exists(filePath) {
+        return fs.existsSync(filePath);
     }
 
     async save(lines, filePath = this.currentPath) {

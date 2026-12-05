@@ -1,6 +1,6 @@
 import process from "process"
 import event from "events"
-import Drawler from "./drawler.mjs" //interface draw
+import { Drawler, DrawMainMenu } from "./drawler.mjs" //interface draw
 import * as fb from "./frame_buffer.mjs"
 import { ESC, Console, Colors } from "./frame_utils.mjs"
 import { DrawText, DrawEditor } from "./drawler.mjs"
@@ -8,6 +8,7 @@ import * as theme from "./theme.mjs"
 import { Lexer } from "./lexer.mjs";
 import path from "node:path";
 import { FileManager } from "./file_manager.mjs";
+import { Input, Buttons } from "./input.mjs";
 
 
 export class WindowPos {
@@ -85,8 +86,12 @@ export class CursorPos {
     }
 }
 
+export const States = {
+    editor: 'EDITOR',
+    main: 'MAIN',
+}
 
-export default class EditorEngine {
+export class EditorEngine {
     /** @type {event.EventEmitter} */
     input = new event.EventEmitter();
     /** @type { Drawler } */
@@ -98,7 +103,12 @@ export default class EditorEngine {
     /** @type { WindowPos } */
     window_pos;
 
-    state = 'EDITOR';
+    /** @type { Input } */
+    editorInput = new Input();
+    /** @type { Input } */
+    mainInput = new Input();
+
+    state = States.editor;
 
 
     constructor(file_path = undefined) {
@@ -129,6 +139,8 @@ export default class EditorEngine {
 
         if (file_path !== undefined) {
             this.load_file(file_path);
+        } else {
+            this.#init_menu();
         }
     }
 
@@ -146,9 +158,9 @@ export default class EditorEngine {
         const editor = this.drawler.get_render_instance("editor");
         editor.set_tokens_rows(fileManager.parse().map((line) => lexer.tokenize(line)));
         editor.set_color_theme(lexer.theme);
-        this.render();
-    }
 
+        this.#init_editor();
+    }
 
     render() {
         this.l_fb.re_draw();
@@ -157,6 +169,67 @@ export default class EditorEngine {
             Console.SHOW_CURSOR,
             Console.SET_CURSOR_POS(this.cursor_pos.x, this.cursor_pos.y)
         );
+    }
+
+    #init_editor() {
+        this.input.on('press', (data) => {
+            if (this.state === States.editor)
+                this.editorInput.handle(data);
+        });
+
+        this.state = States.editor;
+        this.l_fb.call_console(Console.SHOW_CURSOR);
+        this.render();
+    }
+
+    #init_menu() {
+        this.input.on('press', (data) => {
+            if (this.state === States.main)
+                this.mainInput.handle(data);
+        });
+
+        const l_render = () => {
+            this.render();
+            this.l_fb.call_console(Console.HIDE_CURSOR);
+        }
+
+        this.mainInput.sub_to_char((char) => {
+            /** @type { DrawMainMenu } */
+            const menu = this.drawler.get_render_instance("main_menu");
+            menu.open_path += char.toString();
+            l_render();
+        });
+
+        this.mainInput.sub_to_delete((d) => {
+            /** @type { DrawMainMenu } */
+            const menu = this.drawler.get_render_instance("main_menu");
+            menu.open_path = menu.open_path.slice(0, -1);
+            l_render();
+        });
+
+        this.mainInput.sub_to_enter((d) => {
+            const fm = new FileManager();
+            /** @type { DrawMainMenu } */
+            const menu = this.drawler.get_render_instance("main_menu");
+
+            if (!fm.exists(menu.open_path)) {
+                menu.error_message = "File not exists.";
+                l_render();
+            } else {
+                this.load_file(menu.open_path);
+            }
+        });
+
+        const timerId = setInterval(() => {
+            /** @type { DrawMainMenu } */
+            const menu = this.drawler.get_render_instance("main_menu");
+            menu.update_animation();
+            l_render();
+        }, 200);
+
+
+        this.state = States.main;
+        l_render();
     }
 }
 
@@ -209,23 +282,6 @@ export function handleKey(data, engine) {
             }
             update_cur_pos();
             //console.log("Arrow Left");
-            break;
-
-        case "\r":
-            //console.log("Enter");
-            break;
-
-        case "\x7F":
-        case "\b":
-            //console.log("Backspace");
-            break;
-
-        case "\x1B":
-            //console.log("Escape");
-            break;
-
-        case "\t":
-            //console.log("Tab");
             break;
 
         case "\x03":

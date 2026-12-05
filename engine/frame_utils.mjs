@@ -31,6 +31,25 @@ export const Colors = {
 
     pink: `${ESC}[38;5;128m`,
 
+    blush: `${ESC}[38;2;255;228;242m`,
+    candy: `${ESC}[38;2;255;175;215m`,
+    rose: `${ESC}[38;2;214;90;160m`,
+    hotpink: `${ESC}[38;2;160;50;120m`,
+    sky: `${ESC}[38;2;143;208;255m`,
+    violet: `${ESC}[38;2;176;124;255m`,
+    gold: `${ESC}[38;2;255;226;122m`,
+    silver: `${ESC}[38;2;127;184;255m`,
+
+    bg_black: `${ESC}[48;2;10;16;32m`,
+    bg_snow: `${ESC}[48;2;230;244;255m`,
+    bg_candy: `${ESC}[48;2;255;150;200m`,
+    bg_rose: `${ESC}[48;2;214;90;160m`,
+    bg_magenta: `${ESC}[48;2;160;50;120m`,
+    bg_wine: `${ESC}[48;2;110;30;85m`,
+    bg_azure: `${ESC}[48;2;61;143;224m`,
+    bg_plum: `${ESC}[48;2;110;60;180m`,
+    bg_amber: `${ESC}[48;2;180;130;20m`,
+
     //modifiers
     bold: `${ESC}[1m`,
     italic: `${ESC}[3m`,
