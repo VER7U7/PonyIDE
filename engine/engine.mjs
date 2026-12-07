@@ -9,6 +9,7 @@ import { Lexer } from "./lexer.mjs";
 import path from "node:path";
 import { FileManager } from "./file_manager.mjs";
 import { Input, Buttons } from "./input.mjs";
+import { TextBuffer } from "./text_buffer.mjs";
 
 
 export class WindowPos {
@@ -48,7 +49,7 @@ export class CursorPos {
     setX(x) {
         const max_x = this.l_fb.get_console_size().columns - 1;
 
-        if (x < 2) {
+        if (x < 5) {
             return true;
         }
         if (x > max_x) {
@@ -112,9 +113,12 @@ export class EditorEngine {
 
     ac = new AbortController();
 
+    text_buffer = null;
+    lexer = null;
+
     constructor(file_path = undefined) {
         this.l_fb = new fb.FrameBuffer();
-        this.cursor_pos = new CursorPos(2, 2, this.l_fb);
+        this.cursor_pos = new CursorPos(5, 2, this.l_fb);
         this.window_pos = new WindowPos(0, 0, this.l_fb);
         this.drawler = new Drawler(this, this.l_fb);
 
@@ -151,14 +155,16 @@ export class EditorEngine {
 
         const { type } = fileManager.get_ext();
         const supportedLanguages = ["python", "javascript", "c", "cpp", "java", "csharp"];
-        const lexer = new Lexer(supportedLanguages.includes(type) ? type : "text", theme.BaseLanguageTheme);
+        this.lexer = new Lexer(supportedLanguages.includes(type) ? type : "text", theme.BaseLanguageTheme);
 
         this.drawler.get_render_instance('header').text = path.basename(file_path);
 
+        this.text_buffer = new TextBuffer(file_path, fileManager.parse());
+
         /** @type {DrawEditor} */
         const editor = this.drawler.get_render_instance("editor");
-        editor.set_tokens_rows(fileManager.parse().map((line) => lexer.tokenize(line)));
-        editor.set_color_theme(lexer.theme);
+        editor.set_tokens_rows(fileManager.parse().map((line) => this.lexer.tokenize(line)));
+        editor.set_color_theme(this.lexer.theme);
 
         this.#init_editor();
     }
@@ -179,6 +185,115 @@ export class EditorEngine {
         this.input.on('press', (data) => {
             if (this.state === States.editor)
                 this.editorInput.handle(data);
+        });
+
+        const update_cur_pos = () => {
+            this.l_fb.call_console(
+                Console.SET_CURSOR_POS(this.cursor_pos.x, this.cursor_pos.y)
+            );
+        }
+
+        const check = (condition, action) => {
+            if (condition()) {
+                action();
+                this.render();
+            }
+            update_cur_pos();
+        }
+
+        this.editorInput.sub_to_arrowUp(() => {
+            check(() => this.cursor_pos.cursorUp(),
+                  () => this.window_pos.windowUp());
+        });
+        this.editorInput.sub_to_arrowDown(() => {
+            check(() => this.cursor_pos.cursorDown(),
+                  () => this.window_pos.windowDown());
+        });
+        this.editorInput.sub_to_arrowRight(() => {
+            check(() => this.cursor_pos.cursorRight(),
+                  () => this.window_pos.windowRight());
+        });
+        this.editorInput.sub_to_arrowLeft(() => {
+            check(() => this.cursor_pos.cursorLeft(),
+                  () => this.window_pos.windowLeft());
+        });
+
+        this.editorInput.sub_to_enter(() => {
+            const row = this.cursor_pos.y + this.window_pos.y - 2;
+            const column = this.cursor_pos.x + this.window_pos.x - 5;
+
+            this.text_buffer.enter(row, column);
+
+            this.cursor_pos.y++;
+            this.cursor_pos.x = 5;
+
+            const editor = this.drawler.get_render_instance("editor");
+            editor.tokens_rows.splice(row, 1,
+                this.lexer.tokenize(this.text_buffer.buffer[row]),
+                this.lexer.tokenize(this.text_buffer.buffer[row + 1])
+            );
+
+            this.render();
+        });
+
+        this.editorInput.sub_to_delete(() => {
+            const row = this.cursor_pos.y + this.window_pos.y - 2;
+            const column = this.cursor_pos.x + this.window_pos.x - 5;
+
+            const result = this.text_buffer.backspace(row, column);
+
+            if (result) {
+                const rowChanged = result.row !== row;
+
+                if (rowChanged) {
+                    this.cursor_pos.y--;
+                }
+
+                this.cursor_pos.x = result.column - this.window_pos.x + 5;
+
+                const editor = this.drawler.get_render_instance("editor");
+                editor.tokens_rows.splice(row - (rowChanged ? 1 : 0),
+                    rowChanged ? 2 : 1,
+                    this.lexer.tokenize(this.text_buffer.buffer[result.row])
+                );
+
+                this.render();
+            }
+        });
+
+        this.editorInput.sub_to_char((data) => {
+            this.text_buffer.put_char(
+                data.toString(),
+                this.cursor_pos.y + this.window_pos.y - 2,
+                this.cursor_pos.x + this.window_pos.x - 5,
+                (new_pos) => {
+                    const width = this.l_fb.get_console_size().columns;
+                    const screen_pos = new_pos - this.window_pos.x + 5;
+
+                    if (screen_pos >= width) {
+                        const shift = screen_pos - width + 1;
+
+                        this.window_pos.x += shift;
+                        this.cursor_pos.x = width - 1;
+                    } else {
+                        this.cursor_pos.x = Math.max(5, screen_pos);
+                    }
+                }
+            );
+
+            const editor = this.drawler.get_render_instance("editor");
+
+            const rowIndex = this.cursor_pos.y + this.window_pos.y - 2;
+
+            while (editor.tokens_rows.length <= rowIndex) {
+                editor.tokens_rows.push([]);
+            }
+
+            editor.tokens_rows[rowIndex] = this.lexer.tokenize(
+                this.text_buffer.buffer[rowIndex] ?? ""
+            );
+
+            this.render();
         });
 
         this.state = States.editor;
@@ -245,53 +360,7 @@ export class EditorEngine {
 export function handleKey(data, engine) {
     const key = data.toString();
 
-    const update_cur_pos = () => {
-        engine.l_fb.call_console(
-            Console.SET_CURSOR_POS(engine.cursor_pos.x, engine.cursor_pos.y)
-        );
-    }
-
-    const update_window_pos = () => {
-        engine.render();
-    }
-
     switch (key) {
-        case "\x1B[A":
-            if (engine.cursor_pos.cursorUp()) {
-                engine.window_pos.windowUp();
-                update_window_pos();
-            }
-            update_cur_pos();
-            //console.log("Arrow Up");
-            break;
-
-        case "\x1B[B":
-            if (engine.cursor_pos.cursorDown()) {
-                engine.window_pos.windowDown();
-                update_window_pos();
-            }
-            update_cur_pos();
-            //console.log("Arrow Down");
-            break;
-
-        case "\x1B[C":
-            if (engine.cursor_pos.cursorRight()) {
-                engine.window_pos.windowRight();
-                update_window_pos();
-            }
-            update_cur_pos();
-            //console.log("Arrow Right");
-            break;
-
-        case "\x1B[D":
-            if (engine.cursor_pos.cursorLeft()) {
-                engine.window_pos.windowLeft();
-                update_window_pos();
-            }
-            update_cur_pos();
-            //console.log("Arrow Left");
-            break;
-
         case "\x03":
             engine.l_fb.call_console(Console.CLEAR_SCREEN);
             console.log("\n");
