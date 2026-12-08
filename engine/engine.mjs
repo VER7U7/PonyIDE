@@ -43,14 +43,18 @@ export class WindowPos {
 
 export class CursorPos {
     x; y;
+    min_x = 4;
     /** @type {fb.FrameBuffer} */
     l_fb;
 
     constructor(x, y, l_fb) { this.x = x; this.y = y; this.l_fb = l_fb; }
+    setMinimumX(min_x) {
+        this.min_x = min_x;
+    }
     setX(x) {
         const max_x = this.l_fb.get_console_size().columns - 1;
 
-        if (x < 5) {
+        if (x < this.min_x) {
             return true;
         }
         if (x > max_x) {
@@ -187,6 +191,14 @@ export class EditorEngine {
             if (this.state === States.editor)
                 this.editorInput.handle(data);
         });
+
+        {
+            const total_rows = this.text_buffer.buffer.length;
+            const gutter_digits = String(total_rows).length;
+            const gutter_width = gutter_digits + 3;
+            this.cursor_pos.setMinimumX(gutter_width);
+            this.cursor_pos.setX(gutter_width);
+        }
 
         const update_cur_pos = () => {
             this.l_fb.call_console(

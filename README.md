@@ -25,10 +25,26 @@ or
 node main.js .\path\to\file.c
 ```
 
+or also
+
+```powershell
+node main.js
+```
+
+(In this case, a window will appear, asking you to enter the path to the file that needs to be edited.)
+
 The file manager reads the file into a buffer, splits it into lines, detects its
 extension and type, and can save an array of lines back to the opened file.
 Syntax highlighting is available for Python, JavaScript, C, C++, Java, and C# files.
 Language-specific lexer rules are stored in `languages.json` at the project root.
+
+---
+
+## Visuals
+
+![Screen1](screens/screen1.png)
+![Screen2](screens/screen2.png)
+![Screen3](screens/screen3.png)
 
 ---
 
