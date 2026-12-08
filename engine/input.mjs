@@ -11,7 +11,7 @@ export const Buttons = {
     Escape: "\x1B",
     Tab: "\t",
     CtrlDog: "\x00",
-    //ctrls
+    // ctrls
     CtrlC: "\x03",
     CtrlD: "\x04",
     CtrlG: "\x07",
@@ -27,6 +27,8 @@ export const Buttons = {
     CtrlZ: "\x1A",
 };
 
+const CONTROL_VALUES = new Set(Object.values(Buttons));
+
 export class Input {
 
     input = new event.EventEmitter();
@@ -35,72 +37,44 @@ export class Input {
         const key = data.toString();
 
         switch (key) {
-            case "\x1B[A":
+            case Buttons.ArrowUp:
                 this.input.emit('arrow_up', data);
-                //console.log("Arrow Up");
                 break;
-
-            case "\x1B[B":
+            case Buttons.ArrowDown:
                 this.input.emit('arrow_down', data);
-                //console.log("Arrow Down");
                 break;
-
-            case "\x1B[C":
+            case Buttons.ArrowRight:
                 this.input.emit('arrow_right', data);
-                //console.log("Arrow Right");
                 break;
-
-            case "\x1B[D":
+            case Buttons.ArrowLeft:
                 this.input.emit('arrow_left', data);
-                //console.log("Arrow Left");
                 break;
-
-            case "\r":
+            case Buttons.Enter:
                 this.input.emit('enter', data);
-                //console.log("Enter");
                 break;
-
-            case "\x7F":
+            case Buttons.Delete:
                 this.input.emit('delete', data);
-                //console.log("Delete");
                 break;
-            case "\b":
+            case Buttons.Backspace:
                 this.input.emit('backspace', data);
-                //console.log("Backspace");
                 break;
-
-            case "\x1B":
+            case Buttons.Escape:
                 this.input.emit('escape', data);
-                //console.log("Escape");
                 break;
-
-            case "\t":
+            case Buttons.Tab:
                 this.input.emit('tab', data);
-                //console.log("Tab");
-                break;
-
-            case Buttons.CtrlC:
-            case Buttons.CtrlD:
-            case Buttons.CtrlG:
-            case Buttons.CtrlH:
-            case Buttons.CtrlI:
-            case Buttons.CtrlJ:
-            case Buttons.CtrlK:
-            case Buttons.CtrlL:
-            case Buttons.CtrlM:
-            case Buttons.CtrlQ:
-            case Buttons.CtrlS:
-            case Buttons.CtrlX:
-            case Buttons.CtrlZ:
-                this.input.emit(key, data);
                 break;
 
             default:
+                if (CONTROL_VALUES.has(key)) {
+                    this.input.emit(key, data);
+                    return;
+                }
+
                 if (key.length === 1) {
                     this.input.emit('char', data);
                 } else {
                     this.input.emit('unknown', data);
-                    //console.log("Unknown key:", JSON.stringify(key));
                 }
         }
     }

@@ -88,6 +88,21 @@ export class DrawMainMenu {
 
 }
 
+export class DrawLowerText {
+
+    message = ""
+    show = false;
+
+    constructor(message = "") {
+        this.message = message;
+    }
+    enable(message) {
+        this.message = message;
+        this.show = true;
+    }
+    disable() { this.show = false; }
+}
+
 export class Drawler {
     /** @type {fb.EditorEngine} */
     #engine;
@@ -97,7 +112,7 @@ export class Drawler {
     /** @type {Map} */
     #render_queue = new Map();
     #support_render_types = [DrawText, DrawEditor];
-    #banned_render_types = [DrawEditor, DrawMainMenu];
+    #banned_render_types = [DrawEditor, DrawMainMenu, DrawLowerText];
 
     #views = {
         'EDITOR': () => this.#draw_editor(this.#render_queue.get("editor")),
@@ -111,7 +126,7 @@ export class Drawler {
 
         this.#render_queue.set("editor", new DrawEditor([], {}));
         this.#render_queue.set("main_menu", new DrawMainMenu(BaseStyleUI));
-
+        this.#render_queue.set("lower_message", new DrawLowerText());
 
         this.#l_fb.event.on('redraw', (d) => {
             this.draw_interface(BaseStyleUI);
@@ -139,14 +154,18 @@ export class Drawler {
 
         this.#draw_border(styleUI);
 
-        this.#draw_render_queue();
+        this.#draw_render_queue(styleUI, this.#engine.state);
     }
 
-    #draw_render_queue() {
+    #draw_render_queue(styleUI, state) {
         for (const task of this.#render_queue.values()) {
             switch (task?.constructor) {
                 case DrawText:
                     this.#draw_text(task);
+                    break;
+                case DrawLowerText:
+                    if (state === 'EDITOR')
+                        this.#draw_lower_text(task, styleUI)
                     break;
             }
         }
@@ -157,6 +176,33 @@ export class Drawler {
         for (const char of text.text) {
             this.#l_fb.set_char_buffer(text.column + sh, text.row, char, text.color, text.bg_color, text.bold);
             sh++;
+        }
+    }
+
+    #draw_lower_text(/**@type {DrawLowerText}*/ text, /**@type {BaseStyleUI}*/styleUI) {
+        if (!text.show)
+            return;
+
+        const sizes = this.#l_fb.get_console_size();
+
+        const screen_y = sizes.rows - 2;
+        const screen_x = 2;
+
+        for (let k = 0; k < 3; k++) {
+            for (let i = 0; i < sizes.columns-3; i++) {
+                this.#l_fb.set_char_buffer(1+i, screen_y - k, ' ', Colors.white, Colors.base_background);
+            }
+        }
+
+        for (let i = 0; i < text.message.length; i++) {
+            this.#l_fb.set_char_buffer(screen_x + i,   screen_y - 1, text.message[i], Colors.gold, Colors.base_background);
+        }
+
+        this.#l_fb.set_char_buffer(0,                  screen_y - 3, styleUI.vertical_and_right, styleUI.base_borders_color, Colors.base_background);
+        this.#l_fb.set_char_buffer(sizes.columns - 1,  screen_y - 3, styleUI.vertical_and_left, styleUI.base_borders_color, Colors.base_background);
+
+        for (let i = 0; i < sizes.columns-2; i++) {
+            this.#l_fb.set_char_buffer(screen_x-1 + i, screen_y - 3, styleUI.horizontal, styleUI.base_borders_color, Colors.base_background);
         }
     }
 

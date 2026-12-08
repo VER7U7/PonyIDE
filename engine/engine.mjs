@@ -3,13 +3,14 @@ import event from "events"
 import { Drawler, DrawMainMenu } from "./drawler.mjs" //interface draw
 import * as fb from "./frame_buffer.mjs"
 import { ESC, Console, Colors } from "./frame_utils.mjs"
-import { DrawText, DrawEditor } from "./drawler.mjs"
+import { DrawText, DrawEditor, DrawLowerText } from "./drawler.mjs"
 import * as theme from "./theme.mjs"
 import { Lexer } from "./lexer.mjs";
 import path from "node:path";
 import { FileManager } from "./file_manager.mjs";
 import { Input, Buttons } from "./input.mjs";
 import { TextBuffer } from "./text_buffer.mjs";
+import { delay } from "./utils.mjs";
 
 
 export class WindowPos {
@@ -295,6 +296,27 @@ export class EditorEngine {
 
             this.render();
         });
+
+        let messageTimeout = null;
+
+        this.editorInput.sub_to_control(async (data) => {
+
+            /**@type {DrawLowerText}*/
+            const lower_message = this.drawler.get_render_instance('lower_message');
+
+            if (messageTimeout)
+                clearTimeout(messageTimeout);
+
+            lower_message.enable("File has been saved.");
+            this.render();
+
+            messageTimeout = setTimeout(() => {
+                lower_message.disable("File has been saved.");
+                this.render();
+                messageTimeout = null;
+            }, 2000);
+
+        }, Buttons.CtrlS);
 
         this.state = States.editor;
         this.render();
