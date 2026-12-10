@@ -117,6 +117,7 @@ export class Drawler {
     #views = {
         'EDITOR': () => this.#draw_editor(this.#render_queue.get("editor")),
         'MAIN': () => this.#draw_main_menu(this.#render_queue.get("main_menu")),
+        'OUTPUT': () => {},
     };
 
     constructor(engine, framebuffer) {

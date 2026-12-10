@@ -11,6 +11,7 @@ import { FileManager } from "./file_manager.mjs";
 import { Input, Buttons } from "./input.mjs";
 import { TextBuffer } from "./text_buffer.mjs";
 import { delay } from "./utils.mjs";
+import { CompilerEngine } from "../compiler/compiler_engine.mjs";
 
 
 export class WindowPos {
@@ -95,7 +96,8 @@ export class CursorPos {
 export const States = {
     editor: 'EDITOR',
     main: 'MAIN',
-}
+    output: 'OUTPUT',
+};
 
 export class EditorEngine {
     /** @type {event.EventEmitter} */
@@ -113,7 +115,9 @@ export class EditorEngine {
     editorInput = new Input();
     /** @type { Input } */
     mainInput = new Input();
-
+    outputInput = new Input();
+    outputRenderKeys = [];
+    isRunning = false;
     state = States.editor;
 
     ac = new AbortController();
@@ -126,7 +130,27 @@ export class EditorEngine {
         this.cursor_pos = new CursorPos(5, 2, this.l_fb);
         this.window_pos = new WindowPos(0, 0, this.l_fb);
         this.drawler = new Drawler(this, this.l_fb);
+        this.compiler = new CompilerEngine();
+        this.input.on('press', (data) => {
+            if (this.state === States.output) {
+                this.outputInput.handle(data);
+            }
+        });
 
+            this.outputInput.sub_to_escape(() => {
+                if (this.state !== States.output) return;
+
+                for (const key of this.outputRenderKeys) {
+                    this.drawler.remove_from_render_queue(key);
+                }
+
+                this.outputRenderKeys = [];
+
+                this.state = States.editor;
+                this.render();
+                this.l_fb.call_console(Console.SHOW_CURSOR);
+            });
+        
         process.stdin.setRawMode(true);
         process.stdin.on("data", (data) => {
             handleKey(data, this);
@@ -329,10 +353,166 @@ export class EditorEngine {
             }, 2000);
 
         }, Buttons.CtrlS);
+        
+        this.editorInput.sub_to_f5(async () => {
+                await this.#run_current_file();
+            });
+            this.state = States.editor;
+            this.render();
+            this.l_fb.call_console(Console.SHOW_CURSOR);
+        }
+        async #run_current_file() {
+        if (this.isRunning) return;
 
-        this.state = States.editor;
+        if (!this.text_buffer?.opened_path) {
+            return;
+        }
+
+        const filePath = this.text_buffer.opened_path;
+        const extension = path.extname(filePath).toLowerCase();
+
+        const languageMap = {
+            '.js': 'javascript',
+            '.mjs': 'javascript',
+            '.cjs': 'javascript',
+            '.py': 'python',
+            '.c': 'c',
+            '.cpp': 'cpp',
+            '.cc': 'cpp',
+            '.cxx': 'cpp',
+            '.java': 'java',
+            '.cs': 'csharp',
+        };
+
+        const language = languageMap[extension];
+
+        if (!language) {
+            this.show_output([
+                'Unsupported file extension.',
+                `Extension: ${extension || '(none)'}`,
+                '',
+                'Press Esc to return.'
+            ], true);
+            return;
+        }
+
+        this.isRunning = true;
+
+        this.show_output([
+            `Running: ${path.basename(filePath)}`,
+            `Language: ${language}`,
+            '',
+            'Please wait...'
+        ]);
+
+        try {
+            const result = await this.compiler.run({
+                language,
+                filePath,
+                cwd: path.dirname(filePath),
+            });
+
+            const lines = [];
+
+            if (result.stdout) {
+                lines.push('--- STDOUT ---');
+                lines.push(...result.stdout.replace(/\r/g, '').split('\n'));
+            }
+
+            if (result.stderr) {
+                lines.push('--- STDERR ---');
+                lines.push(...result.stderr.replace(/\r/g, '').split('\n'));
+            }
+
+            if (result.error) {
+                lines.push('--- ERROR ---');
+                lines.push(result.error);
+            }
+
+            if (result.compilationWarnings) {
+                lines.push('--- COMPILATION WARNINGS ---');
+                lines.push(result.compilationWarnings);
+            }
+
+            if (result.missingRuntimes?.length) {
+                lines.push('');
+                lines.push(`Missing runtimes: ${result.missingRuntimes.join(', ')}`);
+            }
+
+            lines.push('');
+            lines.push(
+                result.success
+                    ? 'Program finished successfully.'
+                    : `Program failed. Phase: ${result.phase ?? 'unknown'}`
+            );
+
+            if (result.timedOut) {
+                lines.push('Execution timed out.');
+            }
+
+            if (result.outputLimitExceeded) {
+                lines.push('Output limit exceeded.');
+            }
+
+            if (result.exitCode !== undefined && result.exitCode !== null) {
+                lines.push(`Exit code: ${result.exitCode}`);
+            }
+
+            lines.push('');
+            lines.push('Press Esc to return to editor.');
+
+            this.show_output(lines, !result.success);
+
+        } catch (error) {
+            this.show_output([
+                'Execution error:',
+             error.message,
+             '',
+                'Press Esc to return.'
+         ], true);
+        } finally {
+         this.isRunning = false;
+        }
+    }
+
+    show_output(lines, isError = false) {
+        for (const key of this.outputRenderKeys) {
+            this.drawler.remove_from_render_queue(key);
+        }
+
+        this.outputRenderKeys = [];
+
+        const sizes = this.l_fb.get_console_size();
+        const maxRows = sizes.rows - 3;
+        const maxColumns = sizes.columns - 4;
+
+        const header = new DrawText(
+            'PROGRAM OUTPUT',
+            2,
+            2,
+            Colors.gold
+        );
+
+        this.drawler.add_to_render_queue('output_header', header);
+        this.outputRenderKeys.push('output_header');
+
+        lines.slice(0, maxRows - 2).forEach((line, index) => {
+            const key = `output_${index}`;
+
+            const text = new DrawText(
+                String(line).slice(0, maxColumns),
+                index + 3,
+                2,
+                isError ? Colors.red : Colors.white
+            );
+
+            this.drawler.add_to_render_queue(key, text);
+            this.outputRenderKeys.push(key);
+        });
+
+        this.state = States.output;
         this.render();
-        this.l_fb.call_console(Console.SHOW_CURSOR);
+        this.l_fb.call_console(Console.HIDE_CURSOR);
     }
 
     #init_menu() {

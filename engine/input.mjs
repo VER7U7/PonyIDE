@@ -10,6 +10,7 @@ export const Buttons = {
     Backspace: "\b",
     Escape: "\x1B",
     Tab: "\t",
+    F5: "\x1B[15~",
     CtrlDog: "\x00",
     // ctrls
     CtrlC: "\x03",
@@ -63,6 +64,9 @@ export class Input {
                 break;
             case Buttons.Tab:
                 this.input.emit('tab', data);
+                break;
+            case Buttons.F5:
+                this.input.emit('f5', data);
                 break;
 
             default:
@@ -123,6 +127,12 @@ export class Input {
 
     sub_to_control(arg, button_id) {
         this.input.on(button_id, (data) => { arg(data); });
+    }
+
+    sub_to_f5(arg) {
+        this.input.on('f5', () => {
+            arg(Buttons.F5);
+        });
     }
 
 }
