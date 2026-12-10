@@ -118,6 +118,7 @@ export class EditorEngine {
     outputInput = new Input();
     outputRenderKeys = [];
     isRunning = false;
+    file_manager = null;
     state = States.editor;
 
     ac = new AbortController();
@@ -179,20 +180,20 @@ export class EditorEngine {
     }
 
     async load_file(file_path) {
-        const fileManager = new FileManager();
-        await fileManager.open(file_path);
+        this.file_manager = new FileManager();
+        await this.file_manager.open(file_path);
 
-        const { type } = fileManager.get_ext();
+        const { type } = this.file_manager.get_ext();
         const supportedLanguages = ["python", "javascript", "c", "cpp", "java", "csharp"];
         this.lexer = new Lexer(supportedLanguages.includes(type) ? type : "text", theme.BaseLanguageTheme);
 
         this.drawler.get_render_instance('header').text = path.basename(file_path);
 
-        this.text_buffer = new TextBuffer(file_path, fileManager.parse());
+        this.text_buffer = new TextBuffer(file_path, this.file_manager.parse());
 
         /** @type {DrawEditor} */
         const editor = this.drawler.get_render_instance("editor");
-        editor.set_tokens_rows(fileManager.parse().map((line) => this.lexer.tokenize(line)));
+        editor.set_tokens_rows(this.file_manager.parse().map((line) => this.lexer.tokenize(line)));
         editor.set_color_theme(this.lexer.theme);
 
         this.#init_editor();
@@ -509,6 +510,30 @@ export class EditorEngine {
             this.drawler.add_to_render_queue(key, text);
             this.outputRenderKeys.push(key);
         });
+        let messageTimeout = null;
+
+        this.editorInput.sub_to_control(async (data) => {
+            const lower_message = this.drawler.get_render_instance('lower_message');
+
+            if (messageTimeout) {
+                clearTimeout(messageTimeout);
+            }
+
+            this.file_manager.save(
+                this.text_buffer.buffer,
+                this.text_buffer.opened_path
+            );
+
+            lower_message.enable("File has been saved.");
+            this.render();
+
+            messageTimeout = setTimeout(() => {
+                lower_message.disable("File has been saved.");
+                this.render();
+                messageTimeout = null;
+            }, 2000);
+
+        }, Buttons.CtrlS);
 
         this.state = States.output;
         this.render();
