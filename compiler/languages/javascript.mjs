@@ -9,7 +9,10 @@ export async function runJavaScript({
     ...await runProcess(
       runtimes.node.executable,
       [filePath],
-      { input }
+      {
+        input,
+        keepStdinOpen: true
+      }
     )
   };
 }

@@ -1,5 +1,5 @@
 #include <stdio.h>
-Glory to German Reich!!! {
+int main(){
 
     printf("Hello, World!");
 

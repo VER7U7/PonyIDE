@@ -4,7 +4,6 @@ import { promisify } from 'node:util';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { RuntimeInstaller } from './runtime_installer.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -74,15 +73,7 @@ export class RuntimeManager {
     this.runtimeDirectory =
       options.runtimeDirectory ??
       path.join(this.appDataPath, 'PonyIDE', 'runtimes');
-        this.installer =
-      options.installer ??
-      new RuntimeInstaller({
-        platform: this.platform,
-        appDataPath: this.appDataPath,
-        runtimeDirectory: this.runtimeDirectory
-      });
   }
-  
 
   async fileExists(filePath) {
     try {
@@ -102,7 +93,10 @@ export class RuntimeManager {
       const { stdout } = await execFileAsync(
         command,
         [executable],
-        { timeout: 5000, windowsHide: true }
+        {
+          timeout: 5000,
+          windowsHide: true
+        }
       );
 
       return stdout
@@ -160,8 +154,10 @@ export class RuntimeManager {
 
       let versionArgs = definition.versionArgs;
 
-      // Windows Python Launcher requires the -3 argument.
-      if (runtimeId === 'python' && path.basename(executable).toLowerCase() === 'py.exe') {
+      if (
+        runtimeId === 'python' &&
+        path.basename(executable).toLowerCase() === 'py.exe'
+      ) {
         versionArgs = ['-3', '--version'];
       }
 
@@ -191,39 +187,19 @@ export class RuntimeManager {
       source: null
     };
   }
-  async installRuntime(runtimeId, options = {}) {
-    if (runtimeId !== 'python') {
-      throw new Error(
-        `Installation is not supported yet: ${runtimeId}`
-      );
-    }
 
-    // Спочатку перевіряємо, чи середовище вже доступне.
+  async installRuntime(runtimeId) {
     const existing = await this.detectRuntime(runtimeId);
 
     if (existing.available) {
       return existing;
     }
 
-    // Запускаємо встановлення тільки після дозволу користувача.
-    const installation = await this.installer.installPython({
-      onProgress: options.onProgress
-    });
-
-    // Повторно перевіряємо встановлене середовище.
-    const detected = await this.detectRuntime(runtimeId);
-
-    if (!detected.available) {
-      throw new Error(
-        'Python installation completed, but runtime was not detected.'
-      );
-    }
-
-    return {
-      ...detected,
-      installation
-    };
+    throw new Error(
+      `Automatic installation is not supported yet: ${runtimeId}`
+    );
   }
+
   async checkAll() {
     const results = await Promise.all(
       Object.keys(RUNTIME_DEFINITIONS).map(

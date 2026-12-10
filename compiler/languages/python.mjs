@@ -17,6 +17,9 @@ export async function runPython({
 
   return {
     phase: 'execution',
-    ...await runProcess(python.executable, args, { input })
+    ...await runProcess(python.executable, args, {
+      input,
+      keepStdinOpen: true
+    })
   };
 }

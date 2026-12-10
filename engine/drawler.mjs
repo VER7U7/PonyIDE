@@ -162,7 +162,9 @@ export class Drawler {
         for (const task of this.#render_queue.values()) {
             switch (task?.constructor) {
                 case DrawText:
-                    this.#draw_text(task);
+                    if (state === 'OUTPUT' || task === this.#render_queue.get('header')) {
+                        this.#draw_text(task);
+                    }
                     break;
                 case DrawLowerText:
                     if (state === 'EDITOR')

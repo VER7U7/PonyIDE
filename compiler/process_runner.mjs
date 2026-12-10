@@ -17,7 +17,11 @@ export class ProcessRunner {
     input = '',
     timeoutMs = this.defaultTimeoutMs,
     maxOutputBytes = this.maxOutputBytes,
-    env
+    env,
+    keepStdinOpen = false,
+    onStdout,
+    onStderr,
+    onProcess
   } = {}) {
     if (typeof executable !== 'string' || !executable.trim()) {
       throw new TypeError('Executable must be a non-empty string.');
@@ -63,21 +67,25 @@ export class ProcessRunner {
         }
       };
 
-      const collectOutput = (chunks, data) => {
+      const collectOutput = (chunks, data, callback) => {
         if (outputLimitExceeded) return;
 
         const remaining = maxOutputBytes - totalOutputBytes;
+        const accepted = data.subarray(0, Math.max(0, remaining));
 
-        if (data.length > remaining) {
-          chunks.push(data.subarray(0, remaining));
-          totalOutputBytes += remaining;
-          outputLimitExceeded = true;
-          child.kill('SIGKILL');
-          return;
+        if (accepted.length > 0) {
+          chunks.push(accepted);
+          totalOutputBytes += accepted.length;
+
+          if (typeof callback === 'function') {
+            callback(accepted.toString('utf8'));
+          }
         }
 
-        chunks.push(data);
-        totalOutputBytes += data.length;
+        if (data.length > remaining) {
+          outputLimitExceeded = true;
+          child.kill('SIGKILL');
+        }
       };
 
       try {
@@ -94,11 +102,11 @@ export class ProcessRunner {
       }
 
       child.stdout.on('data', data => {
-        collectOutput(stdoutChunks, data);
+        collectOutput(stdoutChunks, data, onStdout);
       });
 
       child.stderr.on('data', data => {
-        collectOutput(stderrChunks, data);
+        collectOutput(stderrChunks, data, onStderr);
       });
 
       child.stdin.on('error', () => {
@@ -125,7 +133,36 @@ export class ProcessRunner {
         });
       });
 
-      child.stdin.end(input);
+      // API керування запущеним процесом.
+      if (typeof onProcess === 'function') {
+        onProcess({
+          pid: child.pid,
+
+          write: data => {
+            if (!child.stdin.destroyed && child.stdin.writable) {
+              child.stdin.write(data);
+            }
+          },
+
+          end: data => {
+            if (!child.stdin.destroyed && child.stdin.writable) {
+              child.stdin.end(data);
+            }
+          },
+
+          kill: () => {
+            child.kill();
+          }
+        });
+      }
+
+      if (keepStdinOpen) {
+        if (input.length > 0) {
+          child.stdin.write(input);
+        }
+      } else {
+        child.stdin.end(input);
+      }
     });
   }
 }

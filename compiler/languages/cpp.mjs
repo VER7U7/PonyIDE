@@ -31,7 +31,10 @@ export async function runCpp({
     };
   }
 
-  const execution = await runProcess(outputPath, [], { input });
+  const execution = await runProcess(outputPath, [], {
+    input,
+    keepStdinOpen: true
+  });
 
   return {
     phase: 'execution',
