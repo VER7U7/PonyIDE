@@ -117,6 +117,7 @@ export class Drawler {
     #views = {
         'EDITOR': () => this.#draw_editor(this.#render_queue.get("editor")),
         'MAIN': () => this.#draw_main_menu(this.#render_queue.get("main_menu")),
+        'OUTPUT': () => {},
     };
 
     constructor(engine, framebuffer) {
@@ -161,7 +162,9 @@ export class Drawler {
         for (const task of this.#render_queue.values()) {
             switch (task?.constructor) {
                 case DrawText:
-                    this.#draw_text(task);
+                    if (state === 'OUTPUT' || task === this.#render_queue.get('header')) {
+                        this.#draw_text(task);
+                    }
                     break;
                 case DrawLowerText:
                     if (state === 'EDITOR')

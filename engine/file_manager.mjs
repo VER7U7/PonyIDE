@@ -25,6 +25,8 @@ const extensionTypes = {
 };
 
 export class FileManager {
+    currentPath = "";
+
     constructor() {
         this.buffer = "";
         this.currentPath = null;
