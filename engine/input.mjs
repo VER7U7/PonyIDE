@@ -5,6 +5,10 @@ export const Buttons = {
     ArrowDown: "\x1B[B",
     ArrowLeft: "\x1B[D",
     ArrowRight: "\x1B[C",
+    ShiftArrowUp: "\x1B[1;2A",
+    ShiftArrowDown: "\x1B[1;2B",
+    ShiftArrowRight: "\x1B[1;2C",
+    ShiftArrowLeft: "\x1B[1;2D",
     Enter: "\r",
     Delete: "\x7F",
     Backspace: "\b",
@@ -71,6 +75,22 @@ export class Input {
             case Buttons.ArrowLeft:
                 this.input.emit('arrow_left', data);
                 break;
+            case Buttons.ShiftArrowUp:
+            case "\x1B[a":
+                this.input.emit('shift_arrow_up', data);
+                break;
+            case Buttons.ShiftArrowDown:
+            case "\x1B[b":
+                this.input.emit('shift_arrow_down', data);
+                break;
+            case Buttons.ShiftArrowRight:
+            case "\x1B[c":
+                this.input.emit('shift_arrow_right', data);
+                break;
+            case Buttons.ShiftArrowLeft:
+            case "\x1B[d":
+                this.input.emit('shift_arrow_left', data);
+                break;
             case Buttons.Enter:
                 this.input.emit('enter', data);
                 break;
@@ -124,6 +144,22 @@ export class Input {
 
     sub_to_arrowLeft(arg) {
         this.input.on('arrow_left', () => { arg(Buttons.ArrowLeft); });
+    }
+
+    sub_to_shiftArrowUp(arg) {
+        this.input.on('shift_arrow_up', () => { arg(Buttons.ShiftArrowUp); });
+    }
+
+    sub_to_shiftArrowDown(arg) {
+        this.input.on('shift_arrow_down', () => { arg(Buttons.ShiftArrowDown); });
+    }
+
+    sub_to_shiftArrowRight(arg) {
+        this.input.on('shift_arrow_right', () => { arg(Buttons.ShiftArrowRight); });
+    }
+
+    sub_to_shiftArrowLeft(arg) {
+        this.input.on('shift_arrow_left', () => { arg(Buttons.ShiftArrowLeft); });
     }
 
     sub_to_enter(arg) {

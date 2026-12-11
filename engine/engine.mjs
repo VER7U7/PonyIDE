@@ -256,11 +256,13 @@ export class EditorEngine {
         this.ac = new AbortController();
         this.selectedLines = null;
         let mouseAnchor = null;
+        let shiftAnchor = null;
 
         const clearSelection = () => {
             const hadSelection = this.selectedLines !== null;
             this.selectedLines = null;
             mouseAnchor = null;
+            shiftAnchor = null;
             return hadSelection;
         };
 
@@ -300,6 +302,52 @@ export class EditorEngine {
         this.editorInput.sub_to_arrowLeft(() => {
             check(() => this.cursor_pos.cursorLeft(),
                   () => this.window_pos.windowLeft());
+        });
+
+        const getCurrentRow = () => {
+            const maxRow = Math.max(0, this.text_buffer.buffer.length - 1);
+            const rawRow = this.cursor_pos.y + this.window_pos.y - 2;
+            return Math.max(0, Math.min(maxRow, rawRow));
+        };
+
+        const moveWithShift = (condition, action) => {
+            const startRow = getCurrentRow();
+            if (shiftAnchor === null) {
+                shiftAnchor = this.selectedLines
+                    ? (startRow <= this.selectedLines.firstRow
+                        ? this.selectedLines.lastRow
+                        : this.selectedLines.firstRow)
+                    : startRow;
+            }
+
+            const scroll = condition();
+            if (scroll) action();
+
+            const endRow = getCurrentRow();
+            this.selectedLines = {
+                firstRow: Math.min(shiftAnchor, endRow),
+                lastRow: Math.max(shiftAnchor, endRow)
+            };
+
+            this.render();
+            update_cur_pos();
+        };
+
+        this.editorInput.sub_to_shiftArrowUp(() => {
+            moveWithShift(() => this.cursor_pos.cursorUp(),
+                          () => this.window_pos.windowUp());
+        });
+        this.editorInput.sub_to_shiftArrowDown(() => {
+            moveWithShift(() => this.cursor_pos.cursorDown(),
+                          () => this.window_pos.windowDown());
+        });
+        this.editorInput.sub_to_shiftArrowRight(() => {
+            moveWithShift(() => this.cursor_pos.cursorRight(),
+                          () => this.window_pos.windowRight());
+        });
+        this.editorInput.sub_to_shiftArrowLeft(() => {
+            moveWithShift(() => this.cursor_pos.cursorLeft(),
+                          () => this.window_pos.windowLeft());
         });
 
         const undoHistory = [];
