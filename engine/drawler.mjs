@@ -88,6 +88,12 @@ export class DrawMainMenu {
 
 }
 
+export class DrawSettingsMenu {
+    selected_index = 0;
+    error_message = "";
+    saving = false;
+}
+
 export class DrawLowerText {
 
     message = ""
@@ -112,11 +118,12 @@ export class Drawler {
     /** @type {Map} */
     #render_queue = new Map();
     #support_render_types = [DrawText, DrawEditor];
-    #banned_render_types = [DrawEditor, DrawMainMenu, DrawLowerText];
+    #banned_render_types = [DrawEditor, DrawMainMenu, DrawSettingsMenu, DrawLowerText];
 
     #views = {
         'EDITOR': () => this.#draw_editor(this.#render_queue.get("editor")),
         'MAIN': () => this.#draw_main_menu(this.#render_queue.get("main_menu")),
+        'SETTINGS': () => this.#draw_settings_menu(this.#render_queue.get("settings_menu")),
         'OUTPUT': () => {},
     };
 
@@ -127,6 +134,7 @@ export class Drawler {
 
         this.#render_queue.set("editor", new DrawEditor([], {}));
         this.#render_queue.set("main_menu", new DrawMainMenu(BaseStyleUI));
+        this.#render_queue.set("settings_menu", new DrawSettingsMenu());
         this.#render_queue.set("lower_message", new DrawLowerText());
 
         this.#l_fb.event.on('redraw', (d) => {
@@ -380,6 +388,15 @@ export class Drawler {
             }
         }
 
+        const hint = "[ F2: Settings ] | Enter: Open";
+        const hint_y = input_y + 2;
+        const hint_x = Math.max(min_x, Math.floor((sizes.columns - hint.length) / 2));
+        if (hint_y <= max_y) {
+            for (let i = 0; i < hint.length && hint_x + i <= max_x; i++) {
+                this.#l_fb.set_char_buffer(hint_x + i, hint_y, hint[i], Colors.gold, Colors.base_background);
+            }
+        }
+
         const has_error = Boolean(menu.error_message && menu.error_message.length > 0);
         const error_y = input_y + 1;
 
@@ -404,7 +421,7 @@ export class Drawler {
             const sprite_height = frame.length;
             const sprite_width = frame[0].length * scale;
 
-            const min_anim_y = has_error ? error_y + 2 : input_y + 2;
+            const min_anim_y = has_error ? error_y + 2 : input_y + 4;
             const anim_start_y = Math.max(min_anim_y, max_y - sprite_height - 1);
             const anim_start_x = Math.max(min_x, Math.floor((sizes.columns - sprite_width) / 2));
 
@@ -429,6 +446,52 @@ export class Drawler {
                         );
                     }
                 }
+            }
+        }
+    }
+
+    #draw_settings_menu(menu) {
+        const sizes = this.#l_fb.get_console_size();
+        const min_x = 1;
+        const max_x = sizes.columns - 2;
+        const min_y = 1;
+        const max_y = sizes.rows - 2;
+        const title = "Settings";
+        const title_y = Math.max(min_y, Math.floor(sizes.rows / 3));
+        const title_x = Math.max(min_x, Math.floor((sizes.columns - title.length) / 2));
+
+        for (let i = 0; i < title.length && title_x + i <= max_x; i++) {
+            this.#l_fb.set_char_buffer(title_x + i, title_y, title[i], Colors.white, Colors.base_background, true);
+        }
+
+        const options_y = title_y + 3;
+        for (let index = 0; index < settings.SettingsOptions.length; index++) {
+            const option = settings.SettingsOptions[index];
+            const value = settings.getParam(option.key, option.key === "tab_size" ? 4 : "pink");
+            const label = `${index === menu.selected_index ? "> " : "  "}${option.label}: ${value}${option.key === "tab_size" ? " spaces" : ""}`;
+            const x = Math.max(min_x, Math.floor((sizes.columns - label.length) / 2));
+            const color = index === menu.selected_index ? Colors.gold : Colors.white;
+
+            if (options_y + index <= max_y) {
+                for (let i = 0; i < label.length && x + i <= max_x; i++) {
+                    this.#l_fb.set_char_buffer(x + i, options_y + index, label[i], color, Colors.base_background);
+                }
+            }
+        }
+
+        const hint = "Up/Down: select | Left/Right/Enter: change | Esc: back";
+        const hint_x = Math.max(min_x, Math.floor((sizes.columns - hint.length) / 2));
+        const hint_y = max_y - 2;
+        if (hint_y >= min_y) {
+            for (let i = 0; i < hint.length && hint_x + i <= max_x; i++) {
+                this.#l_fb.set_char_buffer(hint_x + i, hint_y, hint[i], Colors.white, Colors.base_background);
+            }
+        }
+
+        if (menu.error_message) {
+            const error_x = Math.max(min_x, Math.floor((sizes.columns - menu.error_message.length) / 2));
+            for (let i = 0; i < menu.error_message.length && error_x + i <= max_x; i++) {
+                this.#l_fb.set_char_buffer(error_x + i, max_y - 1, menu.error_message[i], Colors.red, Colors.base_background);
             }
         }
     }

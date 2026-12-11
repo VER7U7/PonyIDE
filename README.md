@@ -31,7 +31,10 @@ or also
 node main.js
 ```
 
-(In this case, a window will appear, asking you to enter the path to the file that needs to be edited.)
+(In this case, the terminal will ask you to enter the path to the file that needs to be edited.)
+Press **F2** on that screen to open settings. Use **Up/Down** to select an option,
+**Left/Right** or **Enter** to change it, and **Esc** to return. Tab size and
+border color are saved to `settings.json` in the project folder.
 
 The file manager reads the file into a buffer, splits it into lines, detects its
 extension and type, and can save an array of lines back to the opened file.

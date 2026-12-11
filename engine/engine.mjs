@@ -11,6 +11,7 @@ import { Input, Buttons } from "./input.mjs";
 import { TextBuffer } from "./text_buffer.mjs";
 import * as theme from "./theme.mjs";
 import { CompilerEngine } from "../compiler/compiler_engine.mjs";
+import * as settings from "./settings.mjs";
 
 export class WindowPos {
     x;
@@ -81,7 +82,8 @@ export class CursorPos {
 export const States = {
     editor: "EDITOR",
     main: "MAIN",
-    output: "OUTPUT"
+    output: "OUTPUT",
+    settings: "SETTINGS"
 };
 
 export class EditorEngine {
@@ -100,6 +102,7 @@ export class EditorEngine {
     editorInput = new Input();
     /** @type { Input } */
     mainInput = new Input();
+    settingsInput = new Input();
     /** @type { Input } */
     outputInput = new Input();
 
@@ -213,6 +216,9 @@ export class EditorEngine {
             }
             if (this.state === States.main) {
                 this.mainInput.handle(data);
+            }
+            if (this.state === States.settings) {
+                this.settingsInput.handle(data);
             }
         });
     }
@@ -565,6 +571,56 @@ export class EditorEngine {
             } else {
                 this.load_file(menu.open_path);
             }
+        });
+
+        this.mainInput.sub_to_f2(() => {
+            this.state = States.settings;
+            const settingsMenu = this.drawler.get_render_instance("settings_menu");
+            settingsMenu.error_message = "";
+            l_render();
+        });
+
+        this.settingsInput.sub_to_arrowUp(() => {
+            const menu = this.drawler.get_render_instance("settings_menu");
+            menu.selected_index = (menu.selected_index + settings.SettingsOptions.length - 1) % settings.SettingsOptions.length;
+            l_render();
+        });
+
+        this.settingsInput.sub_to_arrowDown(() => {
+            const menu = this.drawler.get_render_instance("settings_menu");
+            menu.selected_index = (menu.selected_index + 1) % settings.SettingsOptions.length;
+            l_render();
+        });
+
+        const changeSelectedSetting = async (direction) => {
+            const menu = this.drawler.get_render_instance("settings_menu");
+            if (menu.saving) return;
+
+            const option = settings.SettingsOptions[menu.selected_index];
+            const currentValue = settings.getParam(option.key, option.key === "tab_size" ? 4 : option.values[0]);
+            const currentIndex = option.values.indexOf(currentValue);
+            const nextIndex = (currentIndex + direction + option.values.length) % option.values.length;
+
+            settings.setParam(option.key, option.values[nextIndex]);
+            menu.error_message = "";
+            menu.saving = true;
+            try {
+                await settings.saveSettings();
+            } catch (error) {
+                settings.setParam(option.key, currentValue);
+                menu.error_message = `Could not save settings: ${error.message}`;
+            } finally {
+                menu.saving = false;
+                l_render();
+            }
+        };
+
+        this.settingsInput.sub_to_arrowLeft(() => changeSelectedSetting(-1));
+        this.settingsInput.sub_to_arrowRight(() => changeSelectedSetting(1));
+        this.settingsInput.sub_to_enter(() => changeSelectedSetting(1));
+        this.settingsInput.sub_to_escape(() => {
+            this.state = States.main;
+            l_render();
         });
 
         const timerId = setInterval(() => {

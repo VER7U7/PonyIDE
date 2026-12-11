@@ -10,6 +10,8 @@ export const Buttons = {
     Backspace: "\b",
     Escape: "\x1B",
     Tab: "\t",
+    F2: "\x1B[12~",
+    F2Alternate: "\x1BOQ",
     F5: "\x1B[15~",
     CtrlDog: "\x00",
     // ctrls
@@ -67,6 +69,10 @@ export class Input {
                 break;
             case Buttons.F5:
                 this.input.emit('f5', data);
+                break;
+            case Buttons.F2:
+            case Buttons.F2Alternate:
+                this.input.emit('f2', data);
                 break;
 
             default:
@@ -131,6 +137,10 @@ export class Input {
 
     sub_to_f5(arg) {
         this.input.on('f5', () => { arg(Buttons.F5); });
+    }
+
+    sub_to_f2(arg) {
+        this.input.on('f2', () => { arg(Buttons.F2); });
     }
 
 }
