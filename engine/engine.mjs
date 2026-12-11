@@ -231,10 +231,37 @@ export class EditorEngine {
                   () => this.window_pos.windowLeft());
         });
 
+        const undoHistory = [];
+        const rememberEdit = (lines = this.text_buffer.buffer.slice()) => {
+            if (undoHistory.length === 100) undoHistory.shift();
+            undoHistory.push({
+                lines,
+                cursorX: this.cursor_pos.x,
+                cursorY: this.cursor_pos.y,
+                windowX: this.window_pos.x,
+                windowY: this.window_pos.y
+            });
+        };
+
+        this.editorInput.sub_to_control(() => {
+            const edit = undoHistory.pop();
+            if (!edit) return;
+
+            this.text_buffer.buffer = edit.lines;
+            this.cursor_pos.x = edit.cursorX;
+            this.cursor_pos.y = edit.cursorY;
+            this.window_pos.x = edit.windowX;
+            this.window_pos.y = edit.windowY;
+            const editor = this.drawler.get_render_instance("editor");
+            editor.set_tokens_rows(edit.lines.map(line => this.lexer.tokenize(line)));
+            this.render();
+        }, Buttons.CtrlZ);
+
         this.editorInput.sub_to_enter(() => {
             const row = this.cursor_pos.y + this.window_pos.y - 2;
             const column = this.cursor_pos.x + this.window_pos.x - 5;
 
+            rememberEdit();
             this.text_buffer.enter(row, column);
 
             this.cursor_pos.y++;
@@ -249,14 +276,18 @@ export class EditorEngine {
             this.render();
         });
 
-        this.editorInput.sub_to_delete(() => {
+        const deleteBackward = () => {
             const row = this.cursor_pos.y + this.window_pos.y - 2;
             const column = this.cursor_pos.x + this.window_pos.x - 5;
 
+            const previousLines = this.text_buffer.buffer.slice();
             const result = this.text_buffer.backspace(row, column);
 
             if (result) {
                 const rowChanged = result.row !== row;
+                if (rowChanged || previousLines[row] !== this.text_buffer.buffer[row]) {
+                    rememberEdit(previousLines);
+                }
 
                 if (rowChanged) {
                     this.cursor_pos.y--;
@@ -272,9 +303,12 @@ export class EditorEngine {
 
                 this.render();
             }
-        });
+        };
+        this.editorInput.sub_to_backspace(deleteBackward);
+        this.editorInput.sub_to_delete(deleteBackward);
 
         this.editorInput.sub_to_char((data) => {
+            rememberEdit();
             this.text_buffer.put_char(
                 data.toString(),
                 this.cursor_pos.y + this.window_pos.y - 2,
