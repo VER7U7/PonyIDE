@@ -4,7 +4,10 @@ import { frames as ponyFrames } from "./tools/unicorn_pixel.mjs";
 
 export const BaseStyleUI = {
 
-    base_borders_color: Colors.pink,
+    get base_borders_color() {
+        const color = Colors[settings.getParam("border_color", "pink")];
+        return color ?? Colors.pink;
+    },
 
     //UI
     vertical: "│",

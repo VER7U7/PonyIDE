@@ -14,6 +14,8 @@ export const Buttons = {
     Backspace: "\b",
     Escape: "\x1B",
     Tab: "\t",
+    F2: "\x1B[12~",
+    F2Alternate: "\x1BOQ",
     F5: "\x1B[15~",
     F6: "\x1B[17~",
     F7: "\x1B[18~",
@@ -109,6 +111,10 @@ export class Input {
             case Buttons.F5:
                 this.input.emit('f5', data);
                 break;
+            case Buttons.F2:
+            case Buttons.F2Alternate:
+                this.input.emit('f2', data);
+                break;
 
             default:
                 if (CONTROL_VALUES.has(key)) {
@@ -192,6 +198,10 @@ export class Input {
 
     sub_to_mouse(arg) {
         this.input.on("mouse", arg);
+    }
+
+    sub_to_f2(arg) {
+        this.input.on('f2', () => { arg(Buttons.F2); });
     }
 
 }
