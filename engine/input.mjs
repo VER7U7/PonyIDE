@@ -11,6 +11,8 @@ export const Buttons = {
     Escape: "\x1B",
     Tab: "\t",
     F5: "\x1B[15~",
+    F6: "\x1B[17~",
+    F7: "\x1B[18~",
     CtrlDog: "\x00",
     // ctrls
     CtrlA: "\x01",
@@ -25,6 +27,7 @@ export const Buttons = {
     CtrlM: "\x0D",
     CtrlQ: "\x11",
     CtrlS: "\x13",
+    CtrlV: "\x16",
     CtrlX: "\x18",
     CtrlZ: "\x1A",
 };
