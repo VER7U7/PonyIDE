@@ -110,6 +110,7 @@ export class EditorEngine {
     isRunning = false;
     state = States.editor;
     selectedLines = null;
+    #copiedLines = [];
 
     ac = new AbortController();
 
@@ -320,11 +321,51 @@ export class EditorEngine {
             this.render();
         };
 
+        const moveToLineStart = (row) => {
+            const visibleRows = Math.max(1, this.l_fb.get_console_size().rows - 2);
+            this.window_pos.y = Math.max(row - visibleRows + 1, Math.min(this.window_pos.y, row));
+            this.window_pos.x = 0;
+            this.cursor_pos.y = row - this.window_pos.y + 2;
+            update_minimum();
+            this.cursor_pos.x = this.cursor_pos.min_x;
+        };
+
         this.editorInput.sub_to_control(() => {
             mouseAnchor = null;
             this.selectedLines = { firstRow: 0, lastRow: this.text_buffer.buffer.length - 1 };
             this.render();
         }, Buttons.CtrlA);
+
+        const copySelection = () => {
+            if (!this.selectedLines) return;
+            const { firstRow, lastRow } = this.selectedLines;
+            this.#copiedLines = this.text_buffer.buffer.slice(firstRow, lastRow + 1);
+        };
+        this.editorInput.sub_to_control(copySelection, Buttons.CtrlC);
+        this.editorInput.sub_to_control(copySelection, Buttons.F6);
+
+        const pasteLines = () => {
+            if (!this.#copiedLines.length) return;
+
+            const lines = this.text_buffer.buffer;
+            const selection = this.selectedLines;
+            const cursorRow = this.cursor_pos.y + this.window_pos.y - 2;
+            const isEmpty = lines.length === 1 && lines[0] === "";
+            const firstRow = selection?.firstRow ?? (isEmpty ? 0 : Math.min(cursorRow, lines.length));
+            const removedRows = selection ? selection.lastRow - firstRow + 1 : Number(isEmpty);
+
+            rememberEdit();
+            clearSelection();
+            this.text_buffer.buffer = [
+                ...lines.slice(0, firstRow),
+                ...this.#copiedLines,
+                ...lines.slice(firstRow + removedRows)
+            ];
+            moveToLineStart(firstRow);
+            refreshText();
+        };
+        this.editorInput.sub_to_control(pasteLines, Buttons.CtrlV);
+        this.editorInput.sub_to_control(pasteLines, Buttons.F7);
 
         this.editorInput.sub_to_escape(() => {
             if (clearSelection()) this.render();
@@ -405,11 +446,7 @@ export class EditorEngine {
                 if (!lines.length) lines.push("");
 
                 const row = Math.min(firstRow, lines.length - 1);
-                this.window_pos.y = Math.min(this.window_pos.y, row);
-                this.window_pos.x = 0;
-                this.cursor_pos.y = row - this.window_pos.y + 2;
-                update_minimum();
-                this.cursor_pos.x = this.cursor_pos.min_x;
+                moveToLineStart(row);
                 refreshText();
                 return;
             }
@@ -801,14 +838,12 @@ export class EditorEngine {
 export function handleKey(data, engine) {
     const key = data.toString();
 
-    if (key === "\x03") {
-        if (engine.state === States.output) {
-            if (engine.isRunning) {
-                engine.compiler.stop();
-            }
-            return;
-        }
+    if (engine.state === States.output && key === Buttons.CtrlC && engine.isRunning) {
+        engine.compiler.stop();
+    }
 
+    if (key === Buttons.CtrlQ) {
+        if (engine.isRunning) engine.compiler.stop();
         engine.l_fb.call_console(Console.DISABLE_MOUSE, Console.CLEAR_SCREEN);
         process.stdin.setRawMode(false);
         process.exit(0);
