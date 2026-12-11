@@ -13,6 +13,7 @@ export const Buttons = {
     F5: "\x1B[15~",
     CtrlDog: "\x00",
     // ctrls
+    CtrlA: "\x01",
     CtrlC: "\x03",
     CtrlD: "\x04",
     CtrlG: "\x07",
@@ -33,9 +34,26 @@ const CONTROL_VALUES = new Set(Object.values(Buttons));
 export class Input {
 
     input = new event.EventEmitter();
+    #pendingMouseReport = "";
 
     handle(data) {
-        const key = data.toString();
+        const input = data.toString();
+        let key = this.#pendingMouseReport + input;
+        this.#pendingMouseReport = "";
+
+        while (key.startsWith("\x1B[<")) {
+            const report = /^\x1B\[<(\d+);(\d+);(\d+)([Mm])/.exec(key);
+            if (!report) {
+                if (/^\x1B\[<[\d;]{0,32}$/.test(key)) this.#pendingMouseReport = key;
+                return;
+            }
+
+            const [, button, x, y, action] = report;
+            this.input.emit("mouse", Number(button), Number(x), Number(y), action === "m");
+            key = key.slice(report[0].length);
+        }
+        if (!key) return;
+        if (key !== input) data = Buffer.from(key);
 
         switch (key) {
             case Buttons.ArrowUp:
@@ -131,6 +149,10 @@ export class Input {
 
     sub_to_f5(arg) {
         this.input.on('f5', () => { arg(Buttons.F5); });
+    }
+
+    sub_to_mouse(arg) {
+        this.input.on("mouse", arg);
     }
 
 }

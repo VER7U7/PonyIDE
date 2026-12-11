@@ -3,7 +3,7 @@ import process from "node:process";
 import event from "node:events";
 import * as fb from "./frame_buffer.mjs";
 import { DrawMainMenu, Drawler, DrawText, DrawEditor } from "./drawler.mjs";
-import { Console, Colors } from "./frame_utils.mjs";
+import { Console, Colors, MinimumSizes } from "./frame_utils.mjs";
 import { Lexer } from "./lexer.mjs";
 import path from "node:path";
 import { FileManager } from "./file_manager.mjs";
@@ -109,6 +109,7 @@ export class EditorEngine {
 
     isRunning = false;
     state = States.editor;
+    selectedLines = null;
 
     ac = new AbortController();
 
@@ -241,6 +242,7 @@ export class EditorEngine {
             if (this.state !== States.output || this.isRunning) return;
             this.#clear_output();
             this.state = States.editor;
+            this.l_fb.call_console(Console.ENABLE_MOUSE);
             this.render();
             this.l_fb.call_console(Console.SHOW_CURSOR);
         });
@@ -251,6 +253,15 @@ export class EditorEngine {
     #init_editor() {
         this.ac.abort();
         this.ac = new AbortController();
+        this.selectedLines = null;
+        let mouseAnchor = null;
+
+        const clearSelection = () => {
+            const hadSelection = this.selectedLines !== null;
+            this.selectedLines = null;
+            mouseAnchor = null;
+            return hadSelection;
+        };
 
         const update_minimum = () => {
             const total_rows = this.text_buffer.buffer.length;
@@ -267,10 +278,10 @@ export class EditorEngine {
         };
 
         const check = (condition, action) => {
-            if (condition()) {
-                action();
-                this.render();
-            }
+            const hadSelection = clearSelection();
+            const scroll = condition();
+            if (scroll) action();
+            if (scroll || hadSelection) this.render();
             update_cur_pos();
         };
         this.editorInput.sub_to_arrowUp(() => {
@@ -302,21 +313,65 @@ export class EditorEngine {
             });
         };
 
+        const refreshText = () => {
+            this.lexer.load_language(this.lexer.language);
+            const editor = this.drawler.get_render_instance("editor");
+            editor.set_tokens_rows(this.text_buffer.buffer.map(line => this.lexer.tokenize(line)));
+            this.render();
+        };
+
         this.editorInput.sub_to_control(() => {
+            mouseAnchor = null;
+            this.selectedLines = { firstRow: 0, lastRow: this.text_buffer.buffer.length - 1 };
+            this.render();
+        }, Buttons.CtrlA);
+
+        this.editorInput.sub_to_escape(() => {
+            if (clearSelection()) this.render();
+        });
+
+        this.editorInput.sub_to_mouse((button, x, y, released) => {
+            if (released) {
+                if ((button & 3) === 0) mouseAnchor = null;
+                return;
+            }
+            const { columns, rows } = this.l_fb.get_console_size();
+            if (columns < MinimumSizes.x || rows < MinimumSizes.y ||
+                x < 2 || x >= columns || y < 2 || y >= rows) return;
+
+            const row = this.window_pos.y + y - 2;
+            if (row >= this.text_buffer.buffer.length) return;
+
+            const unmodifiedButton = button & ~28;
+            if (unmodifiedButton === 0) mouseAnchor = row;
+            else if (unmodifiedButton !== 32 || mouseAnchor === null) return;
+
+            this.selectedLines = {
+                firstRow: Math.min(mouseAnchor, row),
+                lastRow: Math.max(mouseAnchor, row)
+            };
+            this.render();
+        });
+
+        this.editorInput.sub_to_control(() => {
+            const hadSelection = clearSelection();
             const edit = undoHistory.pop();
-            if (!edit) return;
+            if (!edit) {
+                if (hadSelection) this.render();
+                return;
+            }
 
             this.text_buffer.buffer = edit.lines;
+            update_minimum();
             this.cursor_pos.x = edit.cursorX;
             this.cursor_pos.y = edit.cursorY;
             this.window_pos.x = edit.windowX;
             this.window_pos.y = edit.windowY;
-            const editor = this.drawler.get_render_instance("editor");
-            editor.set_tokens_rows(edit.lines.map(line => this.lexer.tokenize(line)));
-            this.render();
+            refreshText();
         }, Buttons.CtrlZ);
 
         this.editorInput.sub_to_enter(() => {
+            clearSelection();
             const row = this.cursor_pos.y + this.window_pos.y - 2;
             const column = this.cursor_pos.x + this.window_pos.x - + this.cursor_pos.min_x;
 
@@ -336,6 +391,29 @@ export class EditorEngine {
         });
 
         const deleteBackward = () => {
+            if (this.selectedLines) {
+                const { firstRow, lastRow } = this.selectedLines;
+                const lines = this.text_buffer.buffer;
+                clearSelection();
+                if (lines.length === 1 && lines[0] === "") {
+                    this.render();
+                    return;
+                }
+
+                rememberEdit();
+                lines.splice(firstRow, lastRow - firstRow + 1);
+                if (!lines.length) lines.push("");
+
+                const row = Math.min(firstRow, lines.length - 1);
+                this.window_pos.y = Math.min(this.window_pos.y, row);
+                this.window_pos.x = 0;
+                this.cursor_pos.y = row - this.window_pos.y + 2;
+                update_minimum();
+                this.cursor_pos.x = this.cursor_pos.min_x;
+                refreshText();
+                return;
+            }
+
             const row = this.cursor_pos.y + this.window_pos.y - 2;
             const column = this.cursor_pos.x + this.window_pos.x - + this.cursor_pos.min_x;
 
@@ -367,6 +445,7 @@ export class EditorEngine {
         this.editorInput.sub_to_delete(deleteBackward);
 
         this.editorInput.sub_to_char((data) => {
+            clearSelection();
             rememberEdit();
             this.text_buffer.put_char(
                 data.toString(),
@@ -401,6 +480,7 @@ export class EditorEngine {
             this.render();
         });
         this.editorInput.sub_to_tab(() => {
+            clearSelection();
             this.text_buffer.put_char(
                 '\t',
                 this.cursor_pos.y + this.window_pos.y - 2,
@@ -471,6 +551,7 @@ export class EditorEngine {
 
         this.state = States.editor;
 
+        this.l_fb.call_console(Console.ENABLE_MOUSE);
         this.render();
         this.l_fb.call_console(Console.SHOW_CURSOR);
     }
@@ -500,6 +581,7 @@ export class EditorEngine {
         this.outputLines = [`Running: ${path.basename(this.file_manager.currentPath)}`,""];
         this.outputInputBuffer = "";
         this.state = States.output;
+        this.l_fb.call_console(Console.DISABLE_MOUSE);
 
         this.#render_output();
 
@@ -565,6 +647,7 @@ export class EditorEngine {
 
         this.outputLines = lines.map(line => String(line));
         this.state = States.output;
+        this.l_fb.call_console(Console.DISABLE_MOUSE);
 
         this.#render_output();
 
@@ -726,7 +809,7 @@ export function handleKey(data, engine) {
             return;
         }
 
-        engine.l_fb.call_console(Console.CLEAR_SCREEN);
+        engine.l_fb.call_console(Console.DISABLE_MOUSE, Console.CLEAR_SCREEN);
         process.stdin.setRawMode(false);
         process.exit(0);
     }

@@ -12,6 +12,8 @@ export const Console = {
     MOVE_CURSOR_LEFT_UP: `${ESC}[1;1H`,
     SHOW_CURSOR: `${ESC}[?25h`,
     HIDE_CURSOR: `${ESC}[?25l`,
+    ENABLE_MOUSE: `${ESC}[?1002h${ESC}[?1006h`,
+    DISABLE_MOUSE: `${ESC}[?1002l${ESC}[?1006l`,
     SET_CURSOR_POS: (x, y) => `${ESC}[${y};${x}H`,
 };
 

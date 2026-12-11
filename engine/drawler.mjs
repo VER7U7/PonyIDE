@@ -231,12 +231,23 @@ export class Drawler {
         for (let i = this.#engine.window_pos.y; i < editor.tokens_rows.length; i++) {
             if (row_index > max_y) break;
 
+            const selection = this.#engine.selectedLines;
+            const selected = selection && i >= selection.firstRow && i <= selection.lastRow;
+            const selectionBg = Colors.bg_wine;
+            if (selected) {
+                this.#l_fb.set_char_buffer_array(
+                    1, row_index, max_x, row_index, ' ', Colors.white, selectionBg
+                );
+            }
+
             const line_num_str = String(i+1).padStart(gutter_digits, ' ') + ' ';
             for (let g = 0; g < line_num_str.length; g++) {
                 const screen_x = 1 + g;
                 if (screen_x > max_x) break;
 
-                this.#l_fb.set_char_buffer(screen_x, row_index, line_num_str[g], BaseLanguageTheme.comment.color, BaseLanguageTheme.comment.bg)
+                this.#l_fb.set_char_buffer(screen_x, row_index, line_num_str[g],
+                    selected ? Colors.white : BaseLanguageTheme.comment.color,
+                    selected ? selectionBg : BaseLanguageTheme.comment.bg);
             }
 
             const row = editor.tokens_rows[i];
@@ -247,6 +258,8 @@ export class Drawler {
                 if (screen_x > max_x) break;
 
                 const theme = editor.get_color_theme(token.type);
+                const foreground = selected ? Colors.white : theme.color;
+                const background = selected ? selectionBg : theme.bg;
 
                 for (const char of token.value) {
                     const current_screen_x = code_start_x + (virtual_x - scroll_x);
@@ -260,7 +273,7 @@ export class Drawler {
                             this.#l_fb.set_char_buffer_array(
                                 tab_start_screen_x, row_index,
                                 tab_end_screen_x, row_index,
-                                ' ', theme.color, theme.bg
+                                ' ', foreground, background
                             );
                         }
                         virtual_x += tab_size;
@@ -268,7 +281,7 @@ export class Drawler {
                         if (current_screen_x >= code_start_x) {
                             this.#l_fb.set_char_buffer(
                                 current_screen_x, row_index,
-                                char, theme.color, theme.bg
+                                char, foreground, background
                             );
                         }
                         virtual_x++;
